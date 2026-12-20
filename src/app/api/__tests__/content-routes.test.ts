@@ -1,0 +1,998 @@
+import { NextRequest } from "next/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  FULL_CONTEXT_COST,
+  IMPROVE_COST,
+  MAX_OPENER_LENGTH,
+  MAX_SCREENSHOT_BASE64_LENGTH,
+} from "@/consts";
+import { signRatingToken, verifyRatingToken } from "@/lib/crypto";
+
+const mocks = vi.hoisted(() => ({
+  auth: vi.fn(),
+  rpc: vi.fn(),
+  from: vi.fn(),
+  checkRateLimit: vi.fn(),
+  getClientIp: vi.fn(),
+  rateOpenerWithAI: vi.fn(),
+  improveOpenerWithAI: vi.fn(),
+}));
+
+vi.mock("@clerk/nextjs/server", () => ({
+  auth: mocks.auth,
+}));
+
+vi.mock("@/lib/supabase-server", () => ({
+  supabaseServer: {
+    rpc: mocks.rpc,
+    from: mocks.from,
+  },
+}));
+
+vi.mock("@/lib/ratelimit", () => ({
+  checkRateLimit: mocks.checkRateLimit,
+  getClientIp: mocks.getClientIp,
+}));
+
+vi.mock("@/services/ai", () => ({
+  rateOpenerWithAI: mocks.rateOpenerWithAI,
+  improveOpenerWithAI: mocks.improveOpenerWithAI,
+}));
+
+import { POST as bookmarkPost, DELETE as bookmarkDelete } from "@/app/api/bookmark/route";
+import { POST as improvePost } from "@/app/api/improve/route";
+import { PATCH as openerPatch } from "@/app/api/opener/route";
+import { POST as ratePost } from "@/app/api/rate/route";
+import { POST as savePost } from "@/app/api/save/route";
+
+const TEST_SIGNING_SECRET = "test-signing-secret-32-chars-minimum!";
+const VALID_UUID = "550e8400-e29b-41d4-a716-446655440000";
+const VALID_BASE64 = "SGVsbG8gd29ybGQ=";
+const VALID_SCREENSHOT = {
+  data: VALID_BASE64,
+  mimeType: "image/jpeg" as const,
+};
+
+type OpenerRow = {
+  id: string;
+  user_id: string;
+  text: string;
+  score: number;
+  feedback: string;
+  is_public: boolean;
+};
+
+type SupabaseRecorder = {
+  rows: OpenerRow[];
+  upsertCalls: Array<{ table: string; values: unknown; options?: unknown }>;
+  insertCalls: Array<{ table: string; values: unknown }>;
+  updateCalls: Array<{
+    table: string;
+    values: Record<string, unknown>;
+    filters: Record<string, unknown>;
+  }>;
+};
+
+function setupSupabaseTables(initialOpeners: OpenerRow[] = []): SupabaseRecorder {
+  const recorder: SupabaseRecorder = {
+    rows: initialOpeners.map((row) => ({ ...row })),
+    upsertCalls: [],
+    insertCalls: [],
+    updateCalls: [],
+  };
+
+  mocks.from.mockImplementation((table: string) => {
+    let mode: "select" | "insert" | "update" | "upsert" | "delete" | null = null;
+    let payload: unknown = null;
+    let upsertOptions: unknown = undefined;
+    const filters: Record<string, unknown> = {};
+
+    const matchRows = () =>
+      recorder.rows.filter((row) =>
+        Object.entries(filters).every(
+          ([key, value]) => row[key as keyof OpenerRow] === value
+        )
+      );
+
+    const execute = (cardinality: "many" | "single" | "maybeSingle") => {
+      if (table === "users" && mode === "upsert") {
+        recorder.upsertCalls.push({
+          table,
+          values: payload,
+          options: upsertOptions,
+        });
+        return { data: null, error: null };
+      }
+
+      if (table === "openers" && mode === "insert") {
+        recorder.insertCalls.push({ table, values: payload });
+        const inserted: OpenerRow = {
+          id: VALID_UUID,
+          user_id: "",
+          text: "",
+          score: 7,
+          feedback: "",
+          is_public: false,
+          ...(payload as Partial<OpenerRow>),
+        };
+        recorder.rows.push(inserted);
+        return { data: inserted, error: null };
+      }
+
+      if (table === "openers" && mode === "update") {
+        const updatePayload = (payload ?? {}) as Record<string, unknown>;
+        recorder.updateCalls.push({
+          table,
+          values: updatePayload,
+          filters: { ...filters },
+        });
+        const matches = matchRows();
+        for (const row of matches) {
+          Object.assign(row, updatePayload);
+        }
+        if (cardinality === "single") {
+          return matches[0]
+            ? { data: matches[0], error: null }
+            : { data: null, error: { code: "PGRST116", message: "0 rows" } };
+        }
+        if (cardinality === "maybeSingle") {
+          return { data: matches[0] ?? null, error: null };
+        }
+        return { data: matches, error: null };
+      }
+
+      if (table === "openers" && mode === "select") {
+        const matches = matchRows();
+        if (cardinality === "single") {
+          return matches[0]
+            ? { data: matches[0], error: null }
+            : { data: null, error: { code: "PGRST116", message: "0 rows" } };
+        }
+        if (cardinality === "maybeSingle") {
+          return { data: matches[0] ?? null, error: null };
+        }
+        return { data: matches, error: null };
+      }
+
+      return { data: null, error: null };
+    };
+
+    const builder = {
+      select: () => {
+        if (!mode) mode = "select";
+        return builder;
+      },
+      insert: (values: unknown) => {
+        mode = "insert";
+        payload = values;
+        return builder;
+      },
+      update: (values: unknown) => {
+        mode = "update";
+        payload = values;
+        return builder;
+      },
+      upsert: (values: unknown, options?: unknown) => {
+        mode = "upsert";
+        payload = values;
+        upsertOptions = options;
+        return builder;
+      },
+      delete: () => {
+        mode = "delete";
+        return builder;
+      },
+      eq: (column: string, value: unknown) => {
+        filters[column] = value;
+        return builder;
+      },
+      gte: () => builder,
+      single: () => Promise.resolve(execute("single")),
+      maybeSingle: () => Promise.resolve(execute("maybeSingle")),
+      then: (
+        onFulfilled?: (value: unknown) => unknown,
+        onRejected?: (reason: unknown) => unknown
+      ) => Promise.resolve(execute("many")).then(onFulfilled, onRejected),
+    };
+
+    return builder;
+  });
+
+  return recorder;
+}
+
+function makeJsonRequest(
+  url: string,
+  method: string,
+  body: unknown
+): NextRequest {
+  return new NextRequest(url, {
+    method,
+    body: JSON.stringify(body),
+    headers: { "content-type": "application/json" },
+  });
+}
+
+function makeRawRequest(
+  url: string,
+  method: string,
+  rawBody: string
+): NextRequest {
+  return new NextRequest(url, {
+    method,
+    body: rawBody,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  process.env.RATING_SIGNING_SECRET = TEST_SIGNING_SECRET;
+
+  mocks.auth.mockResolvedValue({ userId: null });
+  mocks.getClientIp.mockReturnValue("203.0.113.10");
+  mocks.checkRateLimit.mockResolvedValue({ allowed: true });
+  mocks.rpc.mockResolvedValue({ data: 10, error: null });
+  setupSupabaseTables();
+});
+
+describe("POST /api/rate", () => {
+  it("returns 400 on invalid JSON body without calling rate limit or AI", async () => {
+    const req = makeRawRequest("http://localhost/api/rate", "POST", "{bad-json");
+    const res = await ratePost(req);
+
+    expect(res.status).toBe(400);
+    expect(mocks.checkRateLimit).not.toHaveBeenCalled();
+    expect(mocks.rateOpenerWithAI).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 for empty opener without calling checkRateLimit or rateOpenerWithAI", async () => {
+    const req = makeJsonRequest("http://localhost/api/rate", "POST", {
+      opener: "   ",
+      mode: "basic",
+    });
+    const res = await ratePost(req);
+
+    expect(res.status).toBe(400);
+    expect(mocks.checkRateLimit).not.toHaveBeenCalled();
+    expect(mocks.rateOpenerWithAI).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 for opener > 500 chars without calling checkRateLimit or rateOpenerWithAI", async () => {
+    const req = makeJsonRequest("http://localhost/api/rate", "POST", {
+      opener: "a".repeat(MAX_OPENER_LENGTH + 1),
+      mode: "basic",
+    });
+    const res = await ratePost(req);
+
+    expect(res.status).toBe(400);
+    expect(mocks.checkRateLimit).not.toHaveBeenCalled();
+    expect(mocks.rateOpenerWithAI).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 when screenshots are provided in basic mode without calling checkRateLimit or rateOpenerWithAI", async () => {
+    const req = makeJsonRequest("http://localhost/api/rate", "POST", {
+      opener: "Are you a WiFi signal? Because I feel a connection.",
+      mode: "basic",
+      screenshots: [VALID_SCREENSHOT],
+    });
+    const res = await ratePost(req);
+
+    expect(res.status).toBe(400);
+    expect(mocks.checkRateLimit).not.toHaveBeenCalled();
+    expect(mocks.rateOpenerWithAI).not.toHaveBeenCalled();
+  });
+
+  it("returns 413 for oversized screenshot payload", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+
+    const req = makeJsonRequest("http://localhost/api/rate", "POST", {
+      opener: "Nice hiking photo — which trail is that?",
+      mode: "full",
+      screenshots: [
+        {
+          data: "A".repeat(MAX_SCREENSHOT_BASE64_LENGTH + 4),
+          mimeType: "image/jpeg",
+        },
+      ],
+    });
+    const res = await ratePost(req);
+
+    expect(res.status).toBe(413);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.rateOpenerWithAI).not.toHaveBeenCalled();
+  });
+
+  it("returns 429 with Retry-After header when rate limited, without calling AI or deducting credits", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    mocks.checkRateLimit.mockResolvedValue({
+      allowed: false,
+      retryAfterSeconds: 42,
+    });
+
+    const req = makeJsonRequest("http://localhost/api/rate", "POST", {
+      opener: "Two truths and a lie: I make great tacos.",
+      mode: "full",
+    });
+    const res = await ratePost(req);
+
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).toBe("42");
+    expect(mocks.rateOpenerWithAI).not.toHaveBeenCalled();
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it('returns 401 for mode: "full" when unauthenticated', async () => {
+    mocks.auth.mockResolvedValue({ userId: null });
+
+    const req = makeJsonRequest("http://localhost/api/rate", "POST", {
+      opener: "Loved your dog photo!",
+      mode: "full",
+    });
+    const res = await ratePost(req);
+
+    expect(res.status).toBe(401);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.rateOpenerWithAI).not.toHaveBeenCalled();
+  });
+
+  it('returns 402 for mode: "full" when deduct_credits returns null, without calling AI', async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: null });
+
+    const req = makeJsonRequest("http://localhost/api/rate", "POST", {
+      opener: "Loved your dog photo!",
+      mode: "full",
+    });
+    const res = await ratePost(req);
+
+    expect(res.status).toBe(402);
+    expect(mocks.rpc).toHaveBeenCalledWith("deduct_credits", {
+      user_id: "user_123",
+      amount: FULL_CONTEXT_COST,
+    });
+    expect(mocks.rateOpenerWithAI).not.toHaveBeenCalled();
+  });
+
+  it('returns 502 (or 500) and refunds FULL_CONTEXT_COST when rateOpenerWithAI throws in mode: "full"', async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    mocks.rpc
+      .mockResolvedValueOnce({ data: 2, error: null })
+      .mockResolvedValueOnce({ data: 5, error: null });
+    mocks.rateOpenerWithAI.mockRejectedValueOnce(new Error("Upstream failure"));
+
+    const req = makeJsonRequest("http://localhost/api/rate", "POST", {
+      opener: "Loved your dog photo!",
+      mode: "full",
+      app: "Hinge",
+      screenshots: [VALID_SCREENSHOT],
+    });
+    const res = await ratePost(req);
+
+    expect([500, 502]).toContain(res.status);
+    expect(mocks.rpc).toHaveBeenNthCalledWith(1, "deduct_credits", {
+      user_id: "user_123",
+      amount: FULL_CONTEXT_COST,
+    });
+    expect(mocks.rpc).toHaveBeenNthCalledWith(2, "increment_user_credits", {
+      user_id: "user_123",
+      amount: FULL_CONTEXT_COST,
+    });
+  });
+
+  it('returns 200 with valid ratingToken in mode: "basic" for guest user', async () => {
+    mocks.auth.mockResolvedValue({ userId: null });
+    const opener = "Do you actually like pineapple on pizza or are you just chaotic?";
+    const aiResult = {
+      score: 8,
+      verdict: "Strong Hook",
+      feedback: "Playful and invites an easy reply.",
+    };
+    mocks.rateOpenerWithAI.mockResolvedValueOnce(aiResult);
+
+    const req = makeJsonRequest("http://localhost/api/rate", "POST", {
+      opener,
+      mode: "basic",
+    });
+    const res = await ratePost(req);
+    const body = (await res.json()) as {
+      score: number;
+      verdict: string;
+      feedback: string;
+      ratingToken: string;
+    };
+
+    expect(res.status).toBe(200);
+    expect(body.score).toBe(8);
+    expect(body.verdict).toBe("Strong Hook");
+    expect(body.feedback).toBe("Playful and invites an easy reply.");
+    expect(typeof body.ratingToken).toBe("string");
+    expect(mocks.rpc).not.toHaveBeenCalled();
+
+    const verified = await verifyRatingToken(
+      body.ratingToken,
+      { opener, score: body.score, feedback: body.feedback },
+      TEST_SIGNING_SECRET
+    );
+    expect(verified).toBe(true);
+  });
+});
+
+describe("POST /api/improve", () => {
+  it("returns 401 when unauthenticated", async () => {
+    mocks.auth.mockResolvedValue({ userId: null });
+
+    const req = makeJsonRequest("http://localhost/api/improve", "POST", {
+      opener: "Hey",
+      feedback: "Too generic",
+    });
+    const res = await improvePost(req);
+
+    expect(res.status).toBe(401);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.improveOpenerWithAI).not.toHaveBeenCalled();
+  });
+
+  it("returns 429 with Retry-After when rate limited and does not deduct credits", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    mocks.checkRateLimit.mockResolvedValue({
+      allowed: false,
+      retryAfterSeconds: 90,
+    });
+
+    const req = makeJsonRequest("http://localhost/api/improve", "POST", {
+      opener: "Hey there",
+      feedback: "Needs specificity",
+    });
+    const res = await improvePost(req);
+
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).toBe("90");
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.improveOpenerWithAI).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 on validation error before deducting credits", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+
+    const req = makeJsonRequest("http://localhost/api/improve", "POST", {
+      opener: "   ",
+      feedback: "Needs specificity",
+    });
+    const res = await improvePost(req);
+
+    expect(res.status).toBe(400);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.improveOpenerWithAI).not.toHaveBeenCalled();
+  });
+
+  it("returns 413 on oversized screenshot payload before deducting credits", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+
+    const req = makeJsonRequest("http://localhost/api/improve", "POST", {
+      opener: "Hey there",
+      feedback: "Needs specificity",
+      screenshots: [
+        {
+          data: "A".repeat(MAX_SCREENSHOT_BASE64_LENGTH + 4),
+          mimeType: "image/png",
+        },
+      ],
+    });
+    const res = await improvePost(req);
+
+    expect(res.status).toBe(413);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.improveOpenerWithAI).not.toHaveBeenCalled();
+  });
+
+  it("returns 402 when deduct_credits returns null", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: null });
+
+    const req = makeJsonRequest("http://localhost/api/improve", "POST", {
+      opener: "Hey there",
+      feedback: "Needs specificity",
+    });
+    const res = await improvePost(req);
+
+    expect(res.status).toBe(402);
+    expect(mocks.rpc).toHaveBeenCalledWith("deduct_credits", {
+      user_id: "user_123",
+      amount: IMPROVE_COST,
+    });
+    expect(mocks.improveOpenerWithAI).not.toHaveBeenCalled();
+  });
+
+  it("returns 502 and refunds IMPROVE_COST when improveOpenerWithAI throws", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    mocks.rpc
+      .mockResolvedValueOnce({ data: 3, error: null })
+      .mockResolvedValueOnce({ data: 5, error: null });
+    mocks.improveOpenerWithAI.mockRejectedValueOnce(new Error("AI timeout"));
+
+    const req = makeJsonRequest("http://localhost/api/improve", "POST", {
+      opener: "Hey there",
+      feedback: "Needs specificity",
+    });
+    const res = await improvePost(req);
+
+    expect(res.status).toBe(502);
+    expect(mocks.rpc).toHaveBeenNthCalledWith(1, "deduct_credits", {
+      user_id: "user_123",
+      amount: IMPROVE_COST,
+    });
+    expect(mocks.rpc).toHaveBeenNthCalledWith(2, "increment_user_credits", {
+      user_id: "user_123",
+      amount: IMPROVE_COST,
+    });
+  });
+
+  it("passes opener, feedback, app, and screenshots to improveOpenerWithAI and returns 200 { variants }", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    mocks.rpc.mockResolvedValueOnce({ data: 3, error: null });
+    mocks.improveOpenerWithAI.mockResolvedValueOnce({
+      variants: [
+        "That summit view looks unreal — which trail did you hike?",
+        "Your dog clearly runs the household. What's the boss's name?",
+      ],
+    });
+
+    const req = makeJsonRequest("http://localhost/api/improve", "POST", {
+      opener: "Hey cool pics",
+      feedback: "Reference the hiking photo or dog instead of generic praise.",
+      app: "Hinge",
+      screenshots: [VALID_SCREENSHOT],
+    });
+    const res = await improvePost(req);
+    const body = (await res.json()) as { variants: string[] };
+
+    expect(res.status).toBe(200);
+    expect(mocks.improveOpenerWithAI).toHaveBeenCalledWith(
+      expect.objectContaining({
+        opener: "Hey cool pics",
+        feedback: "Reference the hiking photo or dog instead of generic praise.",
+        app: "Hinge",
+        screenshots: [VALID_SCREENSHOT],
+      })
+    );
+    expect(body).toEqual({
+      variants: [
+        "That summit view looks unreal — which trail did you hike?",
+        "Your dog clearly runs the household. What's the boss's name?",
+      ],
+    });
+  });
+});
+
+describe("POST /api/save", () => {
+  it("returns 401 when unauthenticated", async () => {
+    mocks.auth.mockResolvedValue({ userId: null });
+    const token = await signRatingToken(
+      { opener: "Great opener", score: 8, feedback: "Solid hook" },
+      TEST_SIGNING_SECRET
+    );
+
+    const req = makeJsonRequest("http://localhost/api/save", "POST", {
+      opener: "Great opener",
+      score: 8,
+      feedback: "Solid hook",
+      ratingToken: token,
+    });
+    const res = await savePost(req);
+
+    expect(res.status).toBe(401);
+  });
+
+  it("returns 400 when score < 7", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    const token = await signRatingToken(
+      { opener: "Okay opener", score: 6, feedback: "Needs work" },
+      TEST_SIGNING_SECRET
+    );
+
+    const req = makeJsonRequest("http://localhost/api/save", "POST", {
+      opener: "Okay opener",
+      score: 6,
+      feedback: "Needs work",
+      ratingToken: token,
+    });
+    const res = await savePost(req);
+
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 403 when score was tampered after signing (4 -> 9)", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    const db = setupSupabaseTables();
+    const token = await signRatingToken(
+      { opener: "Weak opener", score: 4, feedback: "Too generic" },
+      TEST_SIGNING_SECRET
+    );
+
+    const req = makeJsonRequest("http://localhost/api/save", "POST", {
+      opener: "Weak opener",
+      score: 9,
+      feedback: "Too generic",
+      ratingToken: token,
+    });
+    const res = await savePost(req);
+
+    expect(res.status).toBe(403);
+    expect(db.insertCalls).toHaveLength(0);
+  });
+
+  it("returns 403 when ratingToken is wrong or malformed", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    const db = setupSupabaseTables();
+
+    const req = makeJsonRequest("http://localhost/api/save", "POST", {
+      opener: "Strong opener",
+      score: 8,
+      feedback: "Specific and fun",
+      ratingToken: "1700000000000.deadbeef",
+    });
+    const res = await savePost(req);
+
+    expect(res.status).toBe(403);
+    expect(db.insertCalls).toHaveLength(0);
+  });
+
+  it("upserts user, inserts opener with is_public: false, and returns 200 { success: true, id }", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    const db = setupSupabaseTables();
+    const opener = "Your dog clearly runs the household. What's his name?";
+    const feedback = "Playful, specific, and invites an easy reply.";
+    const token = await signRatingToken(
+      { opener, score: 8, feedback },
+      TEST_SIGNING_SECRET
+    );
+
+    const req = makeJsonRequest("http://localhost/api/save", "POST", {
+      opener,
+      score: 8,
+      feedback,
+      ratingToken: token,
+    });
+    const res = await savePost(req);
+    const body = (await res.json()) as { success: boolean; id: string };
+
+    expect(res.status).toBe(200);
+    expect(body).toEqual({ success: true, id: VALID_UUID });
+    expect(db.upsertCalls).toHaveLength(1);
+    expect(db.upsertCalls[0]?.table).toBe("users");
+    expect(db.upsertCalls[0]?.values).toEqual({ id: "user_123" });
+
+    expect(db.insertCalls).toHaveLength(1);
+    expect(db.insertCalls[0]?.table).toBe("openers");
+    expect(db.insertCalls[0]?.values).toEqual(
+      expect.objectContaining({
+        user_id: "user_123",
+        text: opener,
+        score: 8,
+        feedback,
+        is_public: false,
+      })
+    );
+  });
+});
+
+describe("PATCH /api/opener", () => {
+  it("returns 401 when unauthenticated", async () => {
+    mocks.auth.mockResolvedValue({ userId: null });
+
+    const req = makeJsonRequest("http://localhost/api/opener", "PATCH", {
+      id: VALID_UUID,
+      is_public: true,
+    });
+    const res = await openerPatch(req);
+
+    expect(res.status).toBe(401);
+  });
+
+  it("returns 400 for invalid UUID id", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+
+    const req = makeJsonRequest("http://localhost/api/opener", "PATCH", {
+      id: "not-a-uuid",
+      is_public: true,
+    });
+    const res = await openerPatch(req);
+
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 400 for non-boolean is_public", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+
+    const req = makeJsonRequest("http://localhost/api/opener", "PATCH", {
+      id: VALID_UUID,
+      is_public: "true",
+    });
+    const res = await openerPatch(req);
+
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 400 or 403 when trying to publish an opener with score < 7", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    const db = setupSupabaseTables([
+      {
+        id: VALID_UUID,
+        user_id: "user_123",
+        text: "Meh opener",
+        score: 6,
+        feedback: "Average",
+        is_public: false,
+      },
+    ]);
+
+    const req = makeJsonRequest("http://localhost/api/opener", "PATCH", {
+      id: VALID_UUID,
+      is_public: true,
+    });
+    const res = await openerPatch(req);
+
+    expect([400, 403]).toContain(res.status);
+    expect(db.rows[0]?.is_public).toBe(false);
+  });
+
+  it("returns 404 when opener does not exist", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    setupSupabaseTables([]);
+
+    const req = makeJsonRequest("http://localhost/api/opener", "PATCH", {
+      id: VALID_UUID,
+      is_public: true,
+    });
+    const res = await openerPatch(req);
+
+    expect(res.status).toBe(404);
+  });
+
+  it("returns 404 when opener is owned by another user", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    const db = setupSupabaseTables([
+      {
+        id: VALID_UUID,
+        user_id: "user_other",
+        text: "Someone else's opener",
+        score: 9,
+        feedback: "Great",
+        is_public: false,
+      },
+    ]);
+
+    const req = makeJsonRequest("http://localhost/api/opener", "PATCH", {
+      id: VALID_UUID,
+      is_public: true,
+    });
+    const res = await openerPatch(req);
+
+    expect(res.status).toBe(404);
+    expect(db.rows[0]?.is_public).toBe(false);
+  });
+
+  it("updates is_public and returns 200 { success: true } for own opener with score >= 7", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    const db = setupSupabaseTables([
+      {
+        id: VALID_UUID,
+        user_id: "user_123",
+        text: "Strong opener",
+        score: 8,
+        feedback: "Great hook",
+        is_public: false,
+      },
+    ]);
+
+    const req = makeJsonRequest("http://localhost/api/opener", "PATCH", {
+      id: VALID_UUID,
+      is_public: true,
+    });
+    const res = await openerPatch(req);
+    const body = (await res.json()) as { success: boolean };
+
+    expect(res.status).toBe(200);
+    expect(body).toEqual({ success: true });
+    expect(db.rows[0]?.is_public).toBe(true);
+  });
+
+  it("allows making own opener private (is_public: false) and returns 200 { success: true }", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    const db = setupSupabaseTables([
+      {
+        id: VALID_UUID,
+        user_id: "user_123",
+        text: "Previously public opener",
+        score: 8,
+        feedback: "Great hook",
+        is_public: true,
+      },
+    ]);
+
+    const req = makeJsonRequest("http://localhost/api/opener", "PATCH", {
+      id: VALID_UUID,
+      is_public: false,
+    });
+    const res = await openerPatch(req);
+    const body = (await res.json()) as { success: boolean };
+
+    expect(res.status).toBe(200);
+    expect(body).toEqual({ success: true });
+    expect(db.rows[0]?.is_public).toBe(false);
+  });
+});
+
+describe("POST /api/bookmark & DELETE /api/bookmark", () => {
+  it("returns 401 on both POST and DELETE when unauthenticated", async () => {
+    mocks.auth.mockResolvedValue({ userId: null });
+
+    const postRes = await bookmarkPost(
+      makeJsonRequest("http://localhost/api/bookmark", "POST", {
+        opener_id: VALID_UUID,
+      })
+    );
+    const deleteRes = await bookmarkDelete(
+      makeJsonRequest("http://localhost/api/bookmark", "DELETE", {
+        opener_id: VALID_UUID,
+      })
+    );
+
+    expect(postRes.status).toBe(401);
+    expect(deleteRes.status).toBe(401);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 on both POST and DELETE for invalid UUID opener_id", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+
+    const postRes = await bookmarkPost(
+      makeJsonRequest("http://localhost/api/bookmark", "POST", {
+        opener_id: "invalid-uuid",
+      })
+    );
+    const deleteRes = await bookmarkDelete(
+      makeJsonRequest("http://localhost/api/bookmark", "DELETE", {
+        opener_id: "invalid-uuid",
+      })
+    );
+
+    expect(postRes.status).toBe(400);
+    expect(deleteRes.status).toBe(400);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it('POST returns 404 when add_public_bookmark returns status: "not_found"', async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    mocks.rpc.mockResolvedValueOnce({
+      data: { status: "not_found" },
+      error: null,
+    });
+
+    const res = await bookmarkPost(
+      makeJsonRequest("http://localhost/api/bookmark", "POST", {
+        opener_id: VALID_UUID,
+      })
+    );
+
+    expect(res.status).toBe(404);
+    expect(mocks.rpc).toHaveBeenCalledWith("add_public_bookmark", {
+      p_user_id: "user_123",
+      p_opener_id: VALID_UUID,
+    });
+  });
+
+  it('POST returns 403 or 400 when add_public_bookmark returns status: "not_public"', async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    mocks.rpc.mockResolvedValueOnce({
+      data: { status: "not_public" },
+      error: null,
+    });
+
+    const res = await bookmarkPost(
+      makeJsonRequest("http://localhost/api/bookmark", "POST", {
+        opener_id: VALID_UUID,
+      })
+    );
+
+    expect([400, 403]).toContain(res.status);
+  });
+
+  it('POST returns 403 or 400 when add_public_bookmark returns status: "own_opener"', async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    mocks.rpc.mockResolvedValueOnce({
+      data: { status: "own_opener" },
+      error: null,
+    });
+
+    const res = await bookmarkPost(
+      makeJsonRequest("http://localhost/api/bookmark", "POST", {
+        opener_id: VALID_UUID,
+      })
+    );
+
+    expect([400, 403]).toContain(res.status);
+  });
+
+  it('POST returns 200 { success: true, alreadyBookmarked: true, bookmark_count } when status: "already_bookmarked"', async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    mocks.rpc.mockResolvedValueOnce({
+      data: {
+        status: "already_bookmarked",
+        bookmark_count: 4,
+        awarded: false,
+      },
+      error: null,
+    });
+
+    const res = await bookmarkPost(
+      makeJsonRequest("http://localhost/api/bookmark", "POST", {
+        opener_id: VALID_UUID,
+      })
+    );
+    const body = (await res.json()) as Record<string, unknown>;
+
+    expect(res.status).toBe(200);
+    expect(body).toEqual({
+      success: true,
+      alreadyBookmarked: true,
+      bookmark_count: 4,
+    });
+  });
+
+  it('POST returns 200 { success: true, alreadyBookmarked: false, bookmark_count, awarded } when status: "added"', async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    mocks.rpc.mockResolvedValueOnce({
+      data: {
+        status: "added",
+        bookmark_count: 5,
+        awarded: true,
+      },
+      error: null,
+    });
+
+    const res = await bookmarkPost(
+      makeJsonRequest("http://localhost/api/bookmark", "POST", {
+        opener_id: VALID_UUID,
+      })
+    );
+    const body = (await res.json()) as Record<string, unknown>;
+
+    expect(res.status).toBe(200);
+    expect(body).toEqual({
+      success: true,
+      alreadyBookmarked: false,
+      bookmark_count: 5,
+      awarded: true,
+    });
+  });
+
+  it("DELETE calls remove_public_bookmark and returns 200 { success: true, bookmark_count }", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    mocks.rpc.mockResolvedValueOnce({
+      data: {
+        status: "removed",
+        bookmark_count: 3,
+      },
+      error: null,
+    });
+
+    const res = await bookmarkDelete(
+      makeJsonRequest("http://localhost/api/bookmark", "DELETE", {
+        opener_id: VALID_UUID,
+      })
+    );
+    const body = (await res.json()) as Record<string, unknown>;
+
+    expect(res.status).toBe(200);
+    expect(mocks.rpc).toHaveBeenCalledWith("remove_public_bookmark", {
+      p_user_id: "user_123",
+      p_opener_id: VALID_UUID,
+    });
+    expect(body).toEqual({
+      success: true,
+      bookmark_count: 3,
+    });
+  });
+});

@@ -1,24 +1,52 @@
 import { NextRequest, NextResponse } from "next/server";
+import { MIN_PUBLIC_SCORE } from "@/consts";
+import { jsonError, parseAndValidate, requireAuth } from "@/lib/api-helpers";
 import { supabaseServer } from "@/lib/supabase-server";
-import { auth } from "@clerk/nextjs/server";
+import { validatePatchOpenerRequest } from "@/lib/validation";
 
 export async function PATCH(req: NextRequest) {
-  const { userId } = await auth();
+  const authResult = await requireAuth();
+  if (!authResult.ok) return authResult.response;
+  const userId = authResult.data;
 
-  if (!userId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const parsed = await parseAndValidate(req, validatePatchOpenerRequest);
+  if (!parsed.ok) return parsed.response;
+
+  const { id, is_public } = parsed.data;
+
+  const { data: existing, error: fetchError } = await supabaseServer
+    .from("openers")
+    .select("id, score")
+    .eq("id", id)
+    .eq("user_id", userId)
+    .single();
+
+  if (fetchError) {
+    if (fetchError.code === "PGRST116") {
+      return jsonError("Opener not found.", 404);
+    }
+    return jsonError(fetchError.message, 500);
   }
 
-  const { id, is_public } = await req.json();
+  if (!existing) {
+    return jsonError("Opener not found.", 404);
+  }
 
-  const { error } = await supabaseServer
+  if (is_public && existing.score < MIN_PUBLIC_SCORE) {
+    return jsonError(
+      `Only openers with a score of ${MIN_PUBLIC_SCORE} or higher can be made public.`,
+      403
+    );
+  }
+
+  const { error: updateError } = await supabaseServer
     .from("openers")
     .update({ is_public })
     .eq("id", id)
     .eq("user_id", userId);
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  if (updateError) {
+    return jsonError(updateError.message, 500);
   }
 
   return NextResponse.json({ success: true });

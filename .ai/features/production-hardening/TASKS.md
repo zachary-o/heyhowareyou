@@ -19,7 +19,7 @@ Task 1 (Vitest, типи, константи, .env.example)
 
 ---
 
-## Task 1: Налаштування Vitest, спільних констант, типів та `.env.example`
+## Task 1: Налаштування Vitest, спільних констант, типів та `.env.example` — `[x] Виконано`
 - **Ціль і AC:** Підготувати тест-раннер, оновити тарифи та спільні бізнес-константи й DTO-типи як єдине джерело правди (AC-8, AC-11).
 - **Файли:**
   - `package.json` (додати `vitest`, `@upstash/ratelimit`, `@upstash/redis`, скрипти `test`, `test:watch`)
@@ -36,7 +36,7 @@ Task 1 (Vitest, типи, константи, .env.example)
 
 ---
 
-## Task 2: Ідемпотентна SQL-міграція Supabase
+## Task 2: Ідемпотентна SQL-міграція Supabase — `[x] Виконано`
 - **Ціль і AC:** Зафіксувати схему таблиць, індекси, RLS та атомарні RPC-функції в репозиторії з урахуванням безпечного оновлення існуючої БД (AC-7, AC-9, AC-11).
 - **Файли:**
   - `supabase/migrations/0001_initial_schema.sql` (новий)
@@ -51,7 +51,7 @@ Task 1 (Vitest, типи, константи, .env.example)
 
 ---
 
-## Task 3: Криптографія вебхуків/токенів та валідація даних (`crypto.ts`, `validation.ts`) — TDD
+## Task 3: Криптографія вебхуків/токенів та валідація даних (`crypto.ts`, `validation.ts`) — TDD — `[x] Виконано`
 - **Ціль і AC:** Реалізувати чисті, 100% тестовані функції підпису `ratingToken`, перевірки підписів Paddle/Clerk із захистом від replay-атак, валідацію вхідних DTO та безпечний парсинг LLM JSON (AC-1, AC-3, AC-4, AC-9).
 - **Файли:**
   - `src/lib/crypto.ts` (новий)
@@ -69,7 +69,7 @@ Task 1 (Vitest, типи, константи, .env.example)
 
 ---
 
-## Task 4: Rate Limiting (`ratelimit.ts`), Промпти (`prompts/`) та AI-сервіс (`services/ai.ts`) — TDD
+## Task 4: Rate Limiting (`ratelimit.ts`), Промпти (`prompts/`) та AI-сервіс (`services/ai.ts`) — TDD — `[x] Виконано`
 - **Ціль і AC:** Інкапсулювати Upstash Redis rate limiting, перенести системні промпти в код із eval-тестами структури та виділити роботу з Groq/OpenRouter у єдиний сервіс (AC-1, AC-3, AC-5, AC-11).
 - **Файли:**
   - `src/lib/ratelimit.ts` (новий)
@@ -88,7 +88,7 @@ Task 1 (Vitest, типи, константи, .env.example)
 
 ---
 
-## Task 5: Безпечні API-маршрути оцінки, покращення, збереження та закладок — TDD
+## Task 5: Безпечні API-маршрути оцінки, покращення, збереження та закладок — TDD — `[x] Виконано`
 - **Ціль і AC:** Оновити `/api/rate`, `/api/improve`, `/api/save`, `/api/opener`, `/api/bookmark` згідно з контрактами безпеки, повернення кредитів та чесного earn-back (AC-1, AC-2, AC-3, AC-4, AC-5, AC-7).
 - **Файли:**
   - `src/app/api/rate/route.ts`
