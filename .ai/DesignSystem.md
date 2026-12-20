@@ -10,7 +10,7 @@
 ---
 
 ## 2. Палітра та Токени кольорів
-Наразі частина кольорів задана через CSS-змінні в `src/app/globals.css` (shadcn), а частина захардкоджена безпосередньо в JSX (`#0a0a0f`, `#1a1a24`, `#ff4d4d`, `#f5a623`, `#4ade80`, `#ec4899`, `#8b5cf6`). **Для подальшої розробки всі кольори мають бути перенесені в семантичні CSS-токени в `globals.css` (`@theme inline`) і використовуватись через токени, а не сирі hex-коди.**
+Семантичні CSS-токени винесені в `src/app/globals.css` (`:root` / `@theme inline`), включно з `--bg-canvas`, `--bg-surface-elevated`, `--bg-glass`, `--border-glass`, `--accent-gradient`, шкалою `--score-*`, `--font-serif` і темними `--sidebar*` токенами, та використовуються компонентами замість розрізнених hex-кодів. **Під час подальшого редизайну (заміни стандартного UI) зміни палітри виконуються централізовано через ці токени в `globals.css`.**
 
 | Семантичний токен (рекомендовано) | Поточне значення в проєкті | Призначення |
 | :--- | :--- | :--- |
@@ -34,13 +34,13 @@
 ## 3. Типографіка, відступи та геометрія
 - **Шрифти:**
   - **Sans (`--font-sans`):** `Geist` (`next/font/google`) — інтерфейсні підписи, кнопки, навігація, фідбек.
-  - **Display / Editorial (`Georgia, serif`):** заголовки `h1`/`h2`, тексти опенерів у `textarea` та картках, числові значення рейтингу та ціни (з `letter-spacing: -0.03em` для великих заголовків). *Рекомендація: винести в CSS-змінну `--font-serif` замість inline `style={{ fontFamily: "'Georgia', serif" }}`.*
+  - **Display / Editorial (`--font-serif` → `Georgia, serif`):** заголовки `h1`/`h2`, тексти опенерів у `textarea` та картках, числові значення рейтингу та ціни (з `letter-spacing: -0.03em` для великих заголовків), підключена через CSS-токен `--font-serif` у `globals.css`.
 - **Радіуси (`border-radius`):**
   - Картки / модалки: `rounded-2xl`
   - Кнопки / блоки опцій: `rounded-xl`
   - Малі кнопки / теги / бейджі: `rounded-lg` або `rounded-full` (пілюлі)
 - **Сітка відступів:** кратна `4px` (Tailwind scale: `p-4`, `p-5`, `p-6`, `gap-2`, `gap-3`, `gap-4`, `mb-4`, `mb-8`, `mb-10`).
-- **Фон і глибина:** `Blobs.tsx` (три розмиті радіальні сфери `pink-600/10`, `violet-600/10`, `rose-500/5` + SVG `feTurbulence` noise з `opacity-[0.03]`).
+- **Фон і глибина:** `Blobs.tsx` (`fixed inset-0 z-0`, три розмиті радіальні сфери `pink-600/10`, `violet-600/10`, `rose-500/5` + SVG `feTurbulence` noise з `opacity-[0.03]`).
 
 ---
 
@@ -55,13 +55,14 @@
 - `Sheet` (`src/components/ui/sheet.tsx`)
 - `Sidebar`, `SidebarProvider`, `SidebarTrigger`, `SidebarContent`, `SidebarFooter`, `SidebarGroup`, `SidebarMenu`, `SidebarMenuButton`, `SidebarMenuItem` (`src/components/ui/sidebar.tsx`)
 - `Skeleton` (`src/components/ui/skeleton.tsx`)
-- `Tooltip` (`src/components/ui/tooltip.tsx`)
+- `Tooltip`, `TooltipProvider` (`src/components/ui/tooltip.tsx`)
 
-> **Технічний борг UI:** Зараз багато кнопок у `HomeClient.tsx`, `PricingClient.tsx`, `BuyFlamesModal.tsx`, `SavedOpener.tsx` написані сирим `<button>` з inline `style={{ ... }}` замість перевикористання `<Button>` / спільного варіанту. При рефакторингу та нових фічах слід уніфікувати їх через `Button` або явні стилізовані компоненти, узгоджені з користувачем.
+> **Технічний борг UI:** Частина специфічних інтерактивних кнопок у продуктових компонентах поки стилізована під тимчасовий візуальний дизайн. Під час запланованого редизайну їх слід уніфікувати через `Button` або явні стилізовані варіанти згідно з новою дизайн-системою.
 
 ### 4.2. Доменні та спільні компоненти (`src/components/`)
-- `AppSidebar` — навігаційний сайдбар (посилання на `/`, `/saved`, `/explore`, `/pricing`, `/tips`, футер із Clerk sign-in/out та правовими сторінками).
-- `Blobs` — декоративний фоновий шар (`pointer-events-none`, `aria-hidden="true"`).
+- `AppSidebar` — навігаційний сайдбар (`collapsible="icon"`, на десктопі при згортанні залишає прозорий rail з іконками поверх `Blobs` через `group-data-[collapsible=icon]:bg-transparent`; посилання на `/`, `/saved`, `/explore`, `/pricing`, `/tips`, футер із Clerk sign-in/out та правовими сторінками).
+- `MobileHeader` — sticky мобільна шапка (`md:hidden sticky top-0 z-30`): ліворуч `SidebarTrigger` + `SITE_NAME`, праворуч для авторизованих користувачів статичний індикатор `🔥 {credits}` при позитивному балансі або кнопка `🔥 Buy Flames` при `0` (синхронізується через `FLAMES_UPDATED_EVENT`), для гостей — кнопка входу.
+- `Blobs` — фіксований (`fixed inset-0 z-0`) декоративний фоновий шар (`pointer-events-none`, `aria-hidden="true"`).
 - `BuyFlamesModal` — модалка купівлі пакетів Flames поверх `Dialog`.
 - `CopyToClipboard` — кнопка копіювання тексту з іконками `Copy` / `Check` (`lucide-react`).
 - `HomeClient` — головний екран оцінки опенера (режими `basic`/`full`, вибір додатку, завантаження до 3 скріншотів, кільце оцінки, `Improve`, `Save`, `Share`).
