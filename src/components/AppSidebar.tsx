@@ -38,8 +38,9 @@ export function AppSidebar({
   return (
     <Sidebar className="border-r-0">
       <div
-        className="absolute inset-0 bg-[#0a0a0f]"
+        className="absolute inset-0"
         style={{
+          backgroundColor: "var(--bg-canvas)",
           backgroundImage: `radial-gradient(ellipse at top left, rgba(236,72,153,0.08) 0%, transparent 60%),
                            radial-gradient(ellipse at bottom right, rgba(139,92,246,0.08) 0%, transparent 60%)`,
         }}
@@ -52,17 +53,16 @@ export function AppSidebar({
             <p
               className="text-white/80 text-xl font-bold tracking-tight"
               style={{
-                fontFamily: "'Georgia', serif",
+                fontFamily: "var(--font-serif)",
                 letterSpacing: "-0.03em",
               }}
             >
-              Hey, how are you
+              Rate My Opener
             </p>
             <div className="mt-1.5 flex items-center gap-1.5">
               <span className="w-1 h-1 rounded-full bg-green-400 animate-pulse shrink-0" />
-              <span className="text-white/30 text-[8px] tracking-widest uppercase">
-                AI-powered and trained on battle-tested dating app openers that
-                actually get replies
+              <span className="text-white/30 text-[10px] leading-snug">
+                Because &ldquo;Hey, how are you&rdquo; isn&apos;t working
               </span>
             </div>
           </div>
@@ -79,7 +79,7 @@ export function AppSidebar({
                     <span aria-hidden="true" className="text-lg">{item.emoji}</span>
                     <span
                       className="text-white/50 group-hover:text-white/80 transition-colors text-sm font-medium"
-                      style={{ fontFamily: "'Georgia', serif" }}
+                      style={{ fontFamily: "var(--font-serif)" }}
                     >
                       {item.title}
                     </span>

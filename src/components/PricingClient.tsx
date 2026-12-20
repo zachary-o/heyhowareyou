@@ -1,149 +1,249 @@
-"use client"
+"use client";
 
-import { FLAME_PACKS } from "@/consts";
-import { useUser } from "@clerk/nextjs";
+import { FLAME_PACKS, MIN_PUBLIC_SCORE } from "@/consts";
+import { SignInButton, useUser } from "@clerk/nextjs";
 import { useEffect, useState } from "react";
 
+async function readJsonSafe<T>(
+  res: Response
+): Promise<Partial<T> & { error?: string }> {
+  try {
+    return (await res.json()) as Partial<T> & { error?: string };
+  } catch {
+    return {};
+  }
+}
+
 export default function PricingClient() {
-  const { user } = useUser()
-  const [loadingItem, setLoadingItem] = useState<string | null>(null)
-  const [isPremium, setIsPremium] = useState(false)
+  const { isSignedIn, isLoaded } = useUser();
+  const [loadingItem, setLoadingItem] = useState<string | null>(null);
+  const [isPremium, setIsPremium] = useState(false);
+  const [credits, setCredits] = useState<number | null>(null);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!user?.id) return
+    if (!isLoaded || !isSignedIn) return;
 
-    fetch("/api/me")
-      .then((r) => r.json())
-      .then((data) => setIsPremium(data.isPremium))
-  }, [user?.id])
+    let cancelled = false;
+
+    void Promise.all([
+      fetch("/api/me").then((r) => readJsonSafe<{ isPremium: boolean }>(r)),
+      fetch("/api/credits").then((r) => readJsonSafe<{ credits: number }>(r)),
+    ])
+      .then(([meData, creditsData]) => {
+        if (cancelled) return;
+        setIsPremium(Boolean(meData.isPremium));
+        setCredits(
+          typeof creditsData.credits === "number" ? creditsData.credits : 0
+        );
+      })
+      .catch(() => {
+        // Keep defaults if status fetch fails
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoaded, isSignedIn]);
 
   const handleCheckout = async (item: string) => {
-    setLoadingItem(item)
-    const res = await fetch("/api/checkout", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ item }),
-    })
-    const data = await res.json()
-    if (data.url) window.location.href = data.url
-    setLoadingItem(null)
-  }
+    if (!isLoaded || !isSignedIn || loadingItem !== null) return;
+
+    setLoadingItem(item);
+    setError("");
+    try {
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ item }),
+      });
+      const data = await readJsonSafe<{ url: string }>(res);
+      if (!res.ok || !data.url) {
+        throw new Error(
+          data.error || "Failed to start checkout. Please try again."
+        );
+      }
+      window.location.assign(data.url);
+    } catch (e: unknown) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Failed to start checkout. Please try again."
+      );
+    } finally {
+      setLoadingItem(null);
+    }
+  };
 
   return (
     <div className="relative z-10 w-full max-w-md pt-16 text-center">
       <h1
         className="text-3xl font-bold text-white mb-3"
-        style={{ fontFamily: "'Georgia', serif", letterSpacing: "-0.03em" }}
+        style={{ fontFamily: "var(--font-serif)", letterSpacing: "-0.03em" }}
       >
         Level up your game
       </h1>
-      <p className="text-white/40 text-sm mb-10 leading-relaxed">
+      <p className="text-white/40 text-sm mb-6 leading-relaxed">
         Use Flames for full context ratings and improvements. Or unlock the Top
         Openers vault forever.
       </p>
+
+      {isSignedIn && credits !== null && (
+        <div
+          className="inline-flex items-center gap-2 mb-8 px-4 py-1.5 rounded-full border text-xs"
+          style={{
+            borderColor: "var(--border-glass)",
+            backgroundColor: "var(--bg-glass)",
+          }}
+        >
+          <span aria-hidden="true">🔥</span>
+          <span className="text-white/70 font-medium">
+            {credits} Flames available
+          </span>
+        </div>
+      )}
+
+      {error && (
+        <p role="alert" className="mb-6 text-xs text-red-400/80">
+          {error}
+        </p>
+      )}
 
       {/* Flames packs */}
       <p className="text-xs text-white/30 uppercase tracking-widest mb-3 text-left">
         🔥 Flames — pay per use
       </p>
       <div className="space-y-3 mb-8">
-        {FLAME_PACKS.map((pack) => (
-          <div
-            key={pack.id}
-            className="relative rounded-2xl border bg-white/4 backdrop-blur-xl p-5 flex items-center justify-between"
-            style={{
-              borderColor: pack.popular
-                ? "rgba(236,72,153,0.35)"
-                : "rgba(255,255,255,0.1)",
-            }}
-          >
-            {pack.popular && (
-              <span
-                className="absolute -top-2.5 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full text-[10px] font-semibold tracking-widest uppercase"
-                style={{
-                  background: "linear-gradient(135deg, #ec4899, #8b5cf6)",
-                  color: "white",
-                }}
-              >
-                Most popular
-              </span>
-            )}
+        {FLAME_PACKS.map((pack) => {
+          const buyButton = (
+            <button
+              type="button"
+              onClick={
+                isSignedIn ? () => void handleCheckout(pack.id) : undefined
+              }
+              disabled={!isLoaded || loadingItem !== null}
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-white transition-all duration-200 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+              style={{
+                background: pack.popular
+                  ? "var(--accent-gradient)"
+                  : "var(--bg-glass)",
+                border: pack.popular ? "none" : "1px solid var(--border-glass)",
+              }}
+            >
+              {loadingItem === pack.id ? "..." : "Buy"}
+            </button>
+          );
 
-            <div className="text-left">
-              <p className="text-white/80 text-sm font-semibold">
-                {pack.label}
-              </p>
-              <p className="text-white/30 text-xs mt-0.5">
-                Full context · {Math.floor(pack.flames / 3)}x or Improve ·{" "}
-                {Math.floor(pack.flames / 2)}x
-              </p>
-            </div>
+          return (
+            <div
+              key={pack.id}
+              className="relative rounded-2xl border backdrop-blur-xl p-5 flex items-center justify-between"
+              style={{
+                backgroundColor: "var(--bg-glass)",
+                borderColor: pack.popular
+                  ? "rgba(236,72,153,0.35)"
+                  : "var(--border-glass)",
+              }}
+            >
+              {pack.popular && (
+                <span
+                  className="absolute -top-2.5 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full text-[10px] font-semibold tracking-widest uppercase text-white"
+                  style={{ background: "var(--accent-gradient)" }}
+                >
+                  Most popular
+                </span>
+              )}
 
-            <div className="flex items-center gap-3">
-              <span
-                className="text-xl font-bold"
-                style={{
-                  fontFamily: "'Georgia', serif",
-                  color: pack.popular ? "rgb(249,168,212)" : "white",
-                }}
-              >
-                {pack.price}
-              </span>
-              <button
-                onClick={() => handleCheckout(pack.id)}
-                disabled={loadingItem !== null}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-white transition-all duration-200 disabled:opacity-50 cursor-pointer"
-                style={{
-                  background: pack.popular
-                    ? "linear-gradient(135deg, #ec4899, #8b5cf6)"
-                    : "rgba(255,255,255,0.08)",
-                  border: pack.popular
-                    ? "none"
-                    : "1px solid rgba(255,255,255,0.1)",
-                }}
-              >
-                {loadingItem === pack.id ? "..." : "Buy"}
-              </button>
+              <div className="text-left">
+                <p className="text-white/80 text-sm font-semibold">
+                  {pack.label}
+                </p>
+                <p className="text-white/30 text-xs mt-0.5">
+                  Full context · {pack.fullUses}x or Improve ·{" "}
+                  {pack.improveUses}x
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <span
+                  className="text-xl font-bold"
+                  style={{
+                    fontFamily: "var(--font-serif)",
+                    color: pack.popular ? "rgb(249,168,212)" : "white",
+                  }}
+                >
+                  {pack.price}
+                </span>
+                {isLoaded && !isSignedIn ? (
+                  <SignInButton mode="modal">{buyButton}</SignInButton>
+                ) : (
+                  buyButton
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Top Openers one-time */}
       <p className="text-xs text-white/30 uppercase tracking-widest mb-3 text-left">
         ⚡ Top Openers — one-time unlock
       </p>
-      <div className="rounded-2xl border border-white/10 bg-white/4 backdrop-blur-xl p-6 mb-6">
+      <div
+        className="rounded-2xl border backdrop-blur-xl p-6 mb-6"
+        style={{
+          backgroundColor: "var(--bg-glass)",
+          borderColor: "var(--border-glass)",
+        }}
+      >
         <p className="text-white/30 text-xs uppercase tracking-widest mb-2">
           One time payment
         </p>
         <p
           className="text-5xl font-bold text-white mb-1"
-          style={{ fontFamily: "'Georgia', serif" }}
+          style={{ fontFamily: "var(--font-serif)" }}
         >
           $4.99
         </p>
         <p className="text-white/30 text-xs mb-6">
-          Lifetime access to openers rated 8+ that actually get replies
+          Lifetime access to openers rated {MIN_PUBLIC_SCORE}+ that actually get
+          replies
         </p>
 
-        <button
-          onClick={() => !isPremium && handleCheckout("top_openers")}
-          disabled={loadingItem !== null || isPremium}
-          className="w-full py-3 rounded-xl text-sm font-semibold text-white transition-all duration-200 disabled:opacity-50"
-          style={{
-            background: isPremium
-              ? "rgba(255,255,255,0.06)"
-              : "linear-gradient(135deg, #ec4899, #8b5cf6)",
-            border: isPremium ? "1px solid rgba(255,255,255,0.1)" : "none",
-            cursor: isPremium ? "default" : "pointer",
-          }}
-        >
-          {isPremium ? "✓ Already purchased" : loadingItem === "top_openers" ? "Redirecting..." : "Get Access →"}
-        </button>
+        {isLoaded && !isSignedIn ? (
+          <SignInButton mode="modal">
+            <button
+              type="button"
+              className="w-full py-3 rounded-xl text-sm font-semibold text-white transition-all duration-200 cursor-pointer"
+              style={{ background: "var(--accent-gradient)" }}
+            >
+              Get Access →
+            </button>
+          </SignInButton>
+        ) : (
+          <button
+            type="button"
+            onClick={() => !isPremium && void handleCheckout("top_openers")}
+            disabled={!isLoaded || loadingItem !== null || isPremium}
+            className="w-full py-3 rounded-xl text-sm font-semibold text-white transition-all duration-200 disabled:opacity-50"
+            style={{
+              background: isPremium
+                ? "var(--bg-glass)"
+                : "var(--accent-gradient)",
+              border: isPremium ? "1px solid var(--border-glass)" : "none",
+              cursor: isPremium ? "default" : "pointer",
+            }}
+          >
+            {isPremium
+              ? "✓ Already purchased"
+              : loadingItem === "top_openers"
+                ? "Redirecting..."
+                : "Get Access →"}
+          </button>
+        )}
       </div>
 
       <p className="text-white/20 text-xs">Secure payment via Paddle</p>
     </div>
-  )
+  );
 }

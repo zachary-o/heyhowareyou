@@ -48,6 +48,19 @@ async function recordProcessedTransaction(
   return "error";
 }
 
+async function rollbackProcessedTransaction(
+  idempotencyKey: string
+): Promise<void> {
+  try {
+    await supabaseServer
+      .from("processed_transactions")
+      .delete()
+      .eq("transaction_id", idempotencyKey);
+  } catch {
+    // Best-effort rollback so Paddle retries can reprocess transient failures.
+  }
+}
+
 async function handleTransactionCompleted(
   data: PaddleEventData
 ): Promise<NextResponse> {
@@ -59,8 +72,9 @@ async function handleTransactionCompleted(
     return NextResponse.json({ received: true });
   }
 
+  const idempotencyKey = `transaction.completed:${transactionId}`;
   const recordStatus = await recordProcessedTransaction(
-    `transaction.completed:${transactionId}`,
+    idempotencyKey,
     "transaction.completed",
     userId,
     item
@@ -79,6 +93,7 @@ async function handleTransactionCompleted(
       .upsert({ id: userId, is_premium: true }, { onConflict: "id" });
 
     if (error) {
+      await rollbackProcessedTransaction(idempotencyKey);
       return jsonError("Failed to update user premium status.", 500);
     }
   } else if (isFlamePackItem(item)) {
@@ -89,6 +104,7 @@ async function handleTransactionCompleted(
     });
 
     if (error) {
+      await rollbackProcessedTransaction(idempotencyKey);
       return jsonError("Failed to increment user credits.", 500);
     }
   }
@@ -141,8 +157,9 @@ async function handleTransactionAdjusted(
     return NextResponse.json({ received: true });
   }
 
+  const adjustmentKey = `transaction.adjusted:${idempotencySuffix}`;
   const recordStatus = await recordProcessedTransaction(
-    `transaction.adjusted:${idempotencySuffix}`,
+    adjustmentKey,
     "transaction.adjusted",
     userId,
     item
@@ -162,6 +179,7 @@ async function handleTransactionAdjusted(
       .eq("id", userId);
 
     if (error) {
+      await rollbackProcessedTransaction(adjustmentKey);
       return jsonError("Failed to revoke premium status.", 500);
     }
   } else if (isFlamePackItem(item)) {
@@ -172,6 +190,7 @@ async function handleTransactionAdjusted(
     });
 
     if (error) {
+      await rollbackProcessedTransaction(adjustmentKey);
       return jsonError("Failed to adjust user credits.", 500);
     }
   }

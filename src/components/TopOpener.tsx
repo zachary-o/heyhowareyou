@@ -8,29 +8,40 @@ import CopyToClipboard from "./CopyToClipboard";
 export default function TopOpener({
   opener,
   currentUserId,
+  initialSaved = false,
 }: {
   opener: OpenerType;
   currentUserId: string;
+  initialSaved?: boolean;
 }) {
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState(initialSaved);
   const [error, setError] = useState("");
 
-  const handleSave = async () => {
+  const handleToggleSave = async () => {
+    if (saving) return;
     setSaving(true);
     setError("");
+    const nextSaved = !saved;
+
     try {
       const res = await fetch("/api/bookmark", {
-        method: "POST",
+        method: nextSaved ? "POST" : "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ opener_id: opener.id }),
       });
 
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to save");
-      setSaved(true);
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        alreadyBookmarked?: boolean;
+      };
+      if (!res.ok) throw new Error(data.error || "Failed to update bookmark");
+
+      setSaved(nextSaved || Boolean(data.alreadyBookmarked));
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Failed to save");
+      setError(
+        e instanceof Error ? e.message : "Failed to update bookmark"
+      );
     } finally {
       setSaving(false);
     }
@@ -44,7 +55,7 @@ export default function TopOpener({
     >
       <p
         className="text-white/80 text-base leading-relaxed mb-3"
-        style={{ fontFamily: "'Georgia', serif" }}
+        style={{ fontFamily: "var(--font-serif)" }}
       >
         {opener.text}
       </p>
@@ -54,8 +65,8 @@ export default function TopOpener({
         <span
           className="text-xs font-bold px-2 py-1 rounded-lg"
           style={{
-            background: `rgba(74, 222, 128, 0.1)`,
-            color: "#4ade80",
+            background: "rgba(74, 222, 128, 0.1)",
+            color: "var(--score-strong)",
           }}
         >
           {opener.score}/10
@@ -75,25 +86,31 @@ export default function TopOpener({
             </span>
           )}
 
-          {!isCurrentUserAuthor &&
-            (saved ? (
-              <div className="flex items-center gap-1 px-2 py-1.5 rounded-lg text-green-400">
-                <Check size={14} />
-                <span className="text-xs">Saved</span>
-              </div>
-            ) : (
-              <button
-                onClick={handleSave}
-                disabled={saving}
-                className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-white/30 hover:text-white/60 hover:bg-white/5 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                {saving ? (
-                  <span className="w-3 h-3 border border-white/40 border-t-white rounded-full animate-spin" />
-                ) : (
-                  <Save size={14} className="cursor-pointer" />
-                )}
-              </button>
-            ))}
+          {!isCurrentUserAuthor && (
+            <button
+              type="button"
+              onClick={() => void handleToggleSave()}
+              disabled={saving}
+              aria-label={saved ? "Remove bookmark" : "Bookmark opener"}
+              className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                saved
+                  ? "hover:bg-white/5"
+                  : "text-white/30 hover:text-white/60 hover:bg-white/5"
+              }`}
+              style={saved ? { color: "var(--score-strong)" } : undefined}
+            >
+              {saving ? (
+                <span className="w-3 h-3 border border-white/40 border-t-white rounded-full animate-spin" />
+              ) : saved ? (
+                <>
+                  <Check size={14} />
+                  <span className="text-xs">Saved</span>
+                </>
+              ) : (
+                <Save size={14} />
+              )}
+            </button>
+          )}
 
           <CopyToClipboard text={opener.text} />
         </div>

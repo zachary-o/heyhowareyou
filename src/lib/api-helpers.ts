@@ -130,11 +130,14 @@ export async function refundUserCredits(
   amount: number
 ): Promise<void> {
   try {
-    await supabaseServer.rpc("increment_user_credits", {
+    const { error } = await supabaseServer.rpc("increment_user_credits", {
       user_id: userId,
       amount,
     });
-  } catch {
-    // Best-effort refund; do not mask the upstream 502 error response.
+    if (error) {
+      console.error("Failed to refund user credits:", error.message);
+    }
+  } catch (err) {
+    console.error("Failed to refund user credits:", err);
   }
 }

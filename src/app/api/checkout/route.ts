@@ -75,7 +75,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       ? `${appUrl}/explore?success=true`
       : `${appUrl}/?purchased=true`;
 
-  const isSandbox = process.env.NODE_ENV === "development";
+  const paddleEnv = process.env.PADDLE_ENV?.trim().toLowerCase();
+  const isSandbox =
+    paddleEnv === "sandbox" ||
+    (paddleEnv !== "production" && process.env.NODE_ENV === "development");
   const baseUrl = isSandbox
     ? "https://sandbox-api.paddle.com"
     : "https://api.paddle.com";

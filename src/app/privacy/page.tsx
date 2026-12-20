@@ -1,33 +1,36 @@
 import type { Metadata } from "next";
+import { SITE_CONTACT_EMAIL, SITE_NAME, getSiteHost } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
   robots: {
-    index: false,
-    follow: false,
+    index: true,
+    follow: true,
   },
 };
 
 export default function PrivacyPage() {
+  const siteHost = getSiteHost();
+
   return (
     <div className="relative z-10 w-full max-w-2xl px-4 py-16">
       <h1
         className="text-3xl font-bold text-white mb-2"
-        style={{ fontFamily: "'Georgia', serif", letterSpacing: "-0.03em" }}
+        style={{ fontFamily: "var(--font-serif)", letterSpacing: "-0.03em" }}
       >
         Privacy Policy
       </h1>
-      <p className="text-white/30 text-sm mb-10">Last updated: March 2026</p>
+      <p className="text-white/30 text-sm mb-10">Last updated: December 2026</p>
 
       <div className="flex flex-col gap-8 text-white/60 text-sm leading-relaxed">
         <section>
           <h2 className="text-white/80 font-semibold mb-2">1. Introduction</h2>
           <p>
-            Hey How Are You (&quot;we&quot;, &quot;our&quot;, &quot;us&quot;)
-            operates heyhowareyou.vercel.app. This Privacy Policy explains what
-            data we collect, how we use it, and your rights regarding your
-            personal information. By using the service you agree to the
-            practices described in this policy.
+            {SITE_NAME} (&quot;we&quot;, &quot;our&quot;, &quot;us&quot;)
+            operates <strong className="text-white/70">{siteHost}</strong>. This
+            Privacy Policy explains what data we collect, how we use it, and
+            your rights regarding your personal information. By using the
+            service you agree to the practices described in this policy.
           </p>
         </section>
 
@@ -43,24 +46,30 @@ export default function PrivacyPage() {
             <li>
               <strong className="text-white/60">Opener content</strong> — the
               dating app opening messages you submit for rating. If you choose
-              to make an opener public, it is stored and displayed on the
-              platform.
+              to save or make an opener public, it is stored and (when public)
+              displayed on the platform.
             </li>
             <li>
               <strong className="text-white/60">Profile screenshots</strong> —
-              images you optionally upload for full context ratings. These are
-              processed by Google Gemini and are not stored on our servers.
+              images you optionally upload for full context ratings or
+              improvements. Screenshots are compressed on your device before
+              upload, transmitted solely to our AI inference provider for
+              real-time analysis, and are never stored on our servers. Please
+              crop out sensitive personal identifiers (such as phone numbers or
+              social handles) before uploading.
             </li>
             <li>
               <strong className="text-white/60">Payment information</strong> —
               we do not store your payment details. All transactions are handled
-              by Paddle, our payment processor. We only store your payment
-              status (premium or not) and credit balance.
+              by Paddle, our Merchant of Record. We only store your purchase
+              status (premium access), transaction reference IDs for idempotency,
+              and credit balance.
             </li>
             <li>
-              <strong className="text-white/60">Usage data</strong> — basic
-              analytics such as pages visited and features used, collected to
-              improve the service.
+              <strong className="text-white/60">Abuse-prevention data</strong>{" "}
+              — temporary rate-limiting counters (such as IP address for guest
+              requests or user ID for signed-in requests) stored briefly in
+              Upstash Redis to protect the service from automated abuse.
             </li>
           </ul>
         </section>
@@ -71,11 +80,11 @@ export default function PrivacyPage() {
           </h2>
           <p className="mb-3">We use your data to:</p>
           <ul className="list-disc list-inside space-y-2">
-            <li>Provide and operate the service</li>
-            <li>Process payments and manage your credit balance</li>
-            <li>Display your public openers to other premium users</li>
-            <li>Send transactional emails (e.g. payment confirmation) via Clerk</li>
-            <li>Improve our AI rating system over time</li>
+            <li>Provide, secure, and operate the service</li>
+            <li>Process payments and manage your Flames credit balance</li>
+            <li>Display your public openers to other Top Openers members</li>
+            <li>Send transactional emails (e.g. account verification) via Clerk</li>
+            <li>Prevent spam, fraud, and rate-limit abuse</li>
             <li>Comply with legal obligations</li>
           </ul>
           <p className="mt-3">
@@ -107,7 +116,8 @@ export default function PrivacyPage() {
             </li>
             <li>
               <strong className="text-white/60">Supabase</strong> — database
-              hosting. Stores your openers, credit balance, and premium status.{" "}
+              hosting. Stores your saved openers, credit balance, and premium
+              status.{" "}
               <a
                 href="https://supabase.com/privacy"
                 target="_blank"
@@ -119,7 +129,8 @@ export default function PrivacyPage() {
             </li>
             <li>
               <strong className="text-white/60">Paddle</strong> — payment
-              processing. Handles all billing and stores your payment details.{" "}
+              processing and Merchant of Record. Handles all billing and stores
+              your payment details.{" "}
               <a
                 href="https://www.paddle.com/legal/privacy"
                 target="_blank"
@@ -130,9 +141,8 @@ export default function PrivacyPage() {
               </a>
             </li>
             <li>
-              <strong className="text-white/60">Groq</strong> — AI inference
-              for basic opener ratings. Your opener text is sent to Groq for
-              processing.{" "}
+              <strong className="text-white/60">Groq</strong> — AI inference for
+              basic opener ratings and text-only improvements.{" "}
               <a
                 href="https://groq.com/privacy-policy"
                 target="_blank"
@@ -143,30 +153,42 @@ export default function PrivacyPage() {
               </a>
             </li>
             <li>
-              <strong className="text-white/60">Google Gemini</strong> — AI
-              inference for full context ratings including image analysis. Your
-              opener text and any uploaded screenshots are sent to Google for
-              processing. On the free tier, this data may be used by Google to
-              improve their models.{" "}
+              <strong className="text-white/60">OpenRouter</strong> — AI model
+              routing for full context ratings and multimodal screenshot
+              analysis. Your opener text and any uploaded screenshots are sent
+              through OpenRouter solely for generating your rating or improved
+              variants.{" "}
               <a
-                href="https://policies.google.com/privacy"
+                href="https://openrouter.ai/privacy"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-pink-400/60 hover:text-pink-400 transition-colors"
               >
-                policies.google.com/privacy
+                openrouter.ai/privacy
               </a>
             </li>
             <li>
-              <strong className="text-white/60">Vercel</strong> — hosting and
-              infrastructure.{" "}
+              <strong className="text-white/60">Upstash</strong> — serverless
+              Redis for API rate limiting and abuse protection.{" "}
               <a
-                href="https://vercel.com/legal/privacy-policy"
+                href="https://upstash.com/trust/privacy.pdf"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-pink-400/60 hover:text-pink-400 transition-colors"
               >
-                vercel.com/legal/privacy-policy
+                upstash.com/trust/privacy.pdf
+              </a>
+            </li>
+            <li>
+              <strong className="text-white/60">Cloudflare</strong> — edge
+              hosting, routing, and network security.{" "}
+              <a
+                href="https://www.cloudflare.com/privacypolicy/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-pink-400/60 hover:text-pink-400 transition-colors"
+              >
+                cloudflare.com/privacypolicy
               </a>
             </li>
           </ul>
@@ -176,8 +198,8 @@ export default function PrivacyPage() {
           <h2 className="text-white/80 font-semibold mb-2">5. Cookies</h2>
           <p>
             We use cookies strictly necessary for the operation of the service,
-            including authentication session cookies managed by Clerk. We do not
-            use advertising or tracking cookies.
+            including authentication session cookies managed by Clerk and sidebar
+            UI preferences. We do not use third-party advertising cookies.
           </p>
         </section>
 
@@ -225,8 +247,8 @@ export default function PrivacyPage() {
           </ul>
           <p className="mt-3">
             To exercise any of these rights, contact us at{" "}
-            <strong className="text-white/60">rateyouropener@gmail.com</strong>.
-            We will respond within 30 days.
+            <strong className="text-white/60">{SITE_CONTACT_EMAIL}</strong>. We
+            will respond within 30 days.
           </p>
         </section>
 
@@ -258,7 +280,7 @@ export default function PrivacyPage() {
           <h2 className="text-white/80 font-semibold mb-2">10. Contact</h2>
           <p>
             For any privacy-related questions or requests, contact us at{" "}
-            <strong className="text-white/60">rateyouropener@gmail.com</strong>.
+            <strong className="text-white/60">{SITE_CONTACT_EMAIL}</strong>.
           </p>
         </section>
       </div>

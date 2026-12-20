@@ -32,10 +32,25 @@ export default async function SavedPage() {
 
   const openerIds = bookmarked?.map((b) => b.opener_id) ?? [];
 
-  const { data: bookmarkedOpeners } = await supabaseServer
-    .from("openers")
-    .select("*")
-    .in("id", openerIds);
+  let bookmarkedOpeners: OpenerType[] = [];
+  if (openerIds.length > 0) {
+    const { data: fetchedBookmarks } = await supabaseServer
+      .from("openers")
+      .select("*")
+      .in("id", openerIds)
+      .eq("is_public", true);
+
+    const openersById = new Map<string, OpenerType>(
+      ((fetchedBookmarks ?? []) as OpenerType[]).map((opener) => [
+        opener.id,
+        opener,
+      ])
+    );
+
+    bookmarkedOpeners = openerIds
+      .map((id) => openersById.get(id))
+      .filter((opener): opener is OpenerType => Boolean(opener));
+  }
 
   return (
     <div className="relative z-10 w-full max-w-lg pt-16 pb-12">
@@ -47,12 +62,12 @@ export default async function SavedPage() {
         >
           My Openers
         </h1>
-        {myOpeners?.length === 0 ? (
+        {!myOpeners || myOpeners.length === 0 ? (
           <div className="text-center py-10">
             <p className="text-4xl mb-3">📭</p>
             <p
               className="text-white/60 text-lg mb-2"
-              style={{ fontFamily: "'Georgia', serif" }}
+              style={{ fontFamily: "var(--font-serif)" }}
             >
               No saved openers yet
             </p>
@@ -76,12 +91,12 @@ export default async function SavedPage() {
         >
           Bookmarked from Explore
         </h2>
-        {bookmarkedOpeners?.length === 0 ? (
+        {bookmarkedOpeners.length === 0 ? (
           <div className="text-center py-10">
             <p className="text-4xl mb-3">🔖</p>
             <p
               className="text-white/60 text-lg mb-2"
-              style={{ fontFamily: "'Georgia', serif" }}
+              style={{ fontFamily: "var(--font-serif)" }}
             >
               No bookmarks yet
             </p>
@@ -97,7 +112,7 @@ export default async function SavedPage() {
           </div>
         ) : (
           <div className="flex flex-col gap-4">
-            {bookmarkedOpeners?.map((opener: OpenerType) => (
+            {bookmarkedOpeners.map((opener: OpenerType) => (
               <SavedOpener key={opener.id} opener={opener} isBookmarked={true}/>
             ))}
           </div>

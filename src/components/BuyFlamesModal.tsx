@@ -7,6 +7,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FLAME_PACKS } from "@/consts";
+import { SignInButton, useUser } from "@clerk/nextjs";
 import { useState } from "react";
 
 export default function BuyFlamesModal({
@@ -16,40 +17,70 @@ export default function BuyFlamesModal({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { isSignedIn, isLoaded } = useUser();
   const [loadingItem, setLoadingItem] = useState<string | null>(null);
+  const [error, setError] = useState("");
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) setError("");
+    onOpenChange(nextOpen);
+  };
 
   const handleCheckout = async (item: string) => {
+    if (!isLoaded || !isSignedIn || loadingItem !== null) return;
+
     setLoadingItem(item);
+    setError("");
     try {
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ item }),
       });
-      const data = await res.json();
-      if (data.url) window.location.href = data.url;
+
+      let data: { url?: string; error?: string } = {};
+      try {
+        data = (await res.json()) as { url?: string; error?: string };
+      } catch {
+        data = {};
+      }
+
+      if (!res.ok || !data.url) {
+        throw new Error(
+          data.error || "Failed to start checkout. Please try again."
+        );
+      }
+
+      window.location.assign(data.url);
+    } catch (e: unknown) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Failed to start checkout. Please try again."
+      );
     } finally {
       setLoadingItem(null);
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="p-0 border-0 shadow-none bg-transparent max-w-sm w-full"
-      >
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent className="p-0 border-0 shadow-none bg-transparent max-w-sm w-full">
         <div
-          className="rounded-2xl border border-white/10 overflow-hidden shadow-2xl shadow-black/50"
+          className="rounded-2xl border overflow-hidden shadow-2xl shadow-black/50 backdrop-blur-xl"
           style={{
-            background: "rgba(10,10,15,0.95)",
-            backdropFilter: "blur(24px)",
+            backgroundColor: "var(--bg-surface-elevated)",
+            borderColor: "var(--border-glass)",
           }}
         >
           {/* Header */}
           <div className="px-6 pt-6 pb-4 border-b border-white/5">
             <DialogTitle
               className="text-white/90 text-lg font-bold"
-              style={{ fontFamily: "'Georgia', serif", letterSpacing: "-0.03em" }}
+              style={{
+                fontFamily: "var(--font-serif)",
+                letterSpacing: "-0.03em",
+              }}
             >
               Buy Flames 🔥
             </DialogTitle>
@@ -60,70 +91,95 @@ export default function BuyFlamesModal({
 
           {/* Packs */}
           <div className="p-4 space-y-3">
-            {FLAME_PACKS.map((pack) => (
-              <div
-                key={pack.id}
-                className="relative rounded-xl border p-4 flex items-center justify-between"
-                style={{
-                  borderColor: pack.popular
-                    ? "rgba(236,72,153,0.35)"
-                    : "rgba(255,255,255,0.08)",
-                  background: pack.popular
-                    ? "rgba(236,72,153,0.05)"
-                    : "rgba(255,255,255,0.03)",
-                }}
-              >
-                {pack.popular && (
-                  <span
-                    className="absolute -top-2.5 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full text-[10px] font-semibold tracking-widest uppercase text-white"
-                    style={{
-                      background: "linear-gradient(135deg, #ec4899, #8b5cf6)",
-                    }}
-                  >
-                    Most popular
-                  </span>
-                )}
+            {FLAME_PACKS.map((pack) => {
+              const buyButton = (
+                <button
+                  type="button"
+                  onClick={
+                    isSignedIn ? () => void handleCheckout(pack.id) : undefined
+                  }
+                  disabled={!isLoaded || loadingItem !== null}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-white transition-all duration-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  style={{
+                    background: pack.popular
+                      ? "var(--accent-gradient)"
+                      : "var(--bg-glass)",
+                    border: pack.popular
+                      ? "none"
+                      : "1px solid var(--border-glass)",
+                  }}
+                >
+                  {loadingItem === pack.id ? (
+                    <span className="w-3 h-3 border border-white/40 border-t-white rounded-full animate-spin inline-block" />
+                  ) : (
+                    "Buy"
+                  )}
+                </button>
+              );
 
-                <div>
-                  <p className="text-white/80 text-sm font-semibold">{pack.label}</p>
-                  <p className="text-white/25 text-xs mt-0.5">
-                    Full context · {pack.fullUses}x &nbsp;·&nbsp; Improve · {pack.improveUses}x
-                  </p>
-                </div>
+              return (
+                <div
+                  key={pack.id}
+                  className="relative rounded-xl border p-4 flex items-center justify-between"
+                  style={{
+                    borderColor: pack.popular
+                      ? "rgba(236,72,153,0.35)"
+                      : "var(--border-glass)",
+                    background: pack.popular
+                      ? "rgba(236,72,153,0.05)"
+                      : "var(--bg-glass)",
+                  }}
+                >
+                  {pack.popular && (
+                    <span
+                      className="absolute -top-2.5 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full text-[10px] font-semibold tracking-widest uppercase text-white"
+                      style={{ background: "var(--accent-gradient)" }}
+                    >
+                      Most popular
+                    </span>
+                  )}
 
-                <div className="flex items-center gap-3 shrink-0">
-                  <span
-                    className="text-lg font-bold"
-                    style={{
-                      fontFamily: "'Georgia', serif",
-                      color: pack.popular ? "rgb(249,168,212)" : "rgba(255,255,255,0.8)",
-                    }}
-                  >
-                    {pack.price}
-                  </span>
-                  <button
-                    onClick={() => handleCheckout(pack.id)}
-                    disabled={loadingItem !== null}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold text-white transition-all duration-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-                    style={{
-                      background: pack.popular
-                        ? "linear-gradient(135deg, #ec4899, #8b5cf6)"
-                        : "rgba(255,255,255,0.08)",
-                      border: pack.popular
-                        ? "none"
-                        : "1px solid rgba(255,255,255,0.1)",
-                    }}
-                  >
-                    {loadingItem === pack.id ? (
-                      <span className="w-3 h-3 border border-white/40 border-t-white rounded-full animate-spin inline-block" />
+                  <div>
+                    <p className="text-white/80 text-sm font-semibold">
+                      {pack.label}
+                    </p>
+                    <p className="text-white/25 text-xs mt-0.5">
+                      Full context · {pack.fullUses}x &nbsp;·&nbsp; Improve ·{" "}
+                      {pack.improveUses}x
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span
+                      className="text-lg font-bold"
+                      style={{
+                        fontFamily: "var(--font-serif)",
+                        color: pack.popular
+                          ? "rgb(249,168,212)"
+                          : "rgba(255,255,255,0.8)",
+                      }}
+                    >
+                      {pack.price}
+                    </span>
+                    {isLoaded && !isSignedIn ? (
+                      <SignInButton mode="modal">{buyButton}</SignInButton>
                     ) : (
-                      "Buy"
+                      buyButton
                     )}
-                  </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
+
+          {error && (
+            <p
+              role="alert"
+              className="px-6 pb-2 text-center text-xs text-red-400/80"
+            >
+              {error}
+            </p>
+          )}
 
           {/* Footer */}
           <div className="px-6 pb-5 pt-1">

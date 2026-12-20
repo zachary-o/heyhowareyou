@@ -1,12 +1,11 @@
 "use client"
 
+import { EARN_BACK_THRESHOLD } from "@/consts"
 import { getScoreColor } from "@/utils"
 import { useUser } from "@clerk/nextjs"
 import { useState } from "react"
 import { OpenerType } from "../types/index"
 import CopyToClipboard from "./CopyToClipboard"
-
-const EARN_BACK_THRESHOLD = 5
 
 export default function SavedOpener({
   opener,
@@ -22,7 +21,8 @@ export default function SavedOpener({
 
   const scoreColor = getScoreColor(opener.score)
   const bookmarkCount = opener.bookmark_count ?? 0
-  const earnedCredits = Math.floor(bookmarkCount / EARN_BACK_THRESHOLD)
+  const highWater = Math.max(bookmarkCount, opener.earn_back_high_water ?? 0)
+  const earnedCredits = Math.floor(highWater / EARN_BACK_THRESHOLD)
   const progressToNext = bookmarkCount % EARN_BACK_THRESHOLD
 
   const handleClick = async () => {
@@ -60,7 +60,7 @@ export default function SavedOpener({
       {/* Opener text */}
       <p
         className="p-5 pb-3 text-white/80 text-base leading-relaxed"
-        style={{ fontFamily: "'Georgia', serif" }}
+        style={{ fontFamily: "var(--font-serif)" }}
       >
         {opener.text}
       </p>
@@ -75,10 +75,13 @@ export default function SavedOpener({
               background: `conic-gradient(${scoreColor} ${opener.score * 10}%, rgba(255,255,255,0.05) 0%)`,
             }}
           >
-            <div className="absolute inset-0.75 rounded-full bg-[#1a1a24] flex items-center justify-center">
+            <div
+              className="absolute inset-0.75 rounded-full flex items-center justify-center"
+              style={{ backgroundColor: "var(--bg-surface-elevated)" }}
+            >
               <span
                 className="text-[10px] font-bold"
-                style={{ color: "white", fontFamily: "'Georgia', serif" }}
+                style={{ color: "white", fontFamily: "var(--font-serif)" }}
               >
                 {opener.score}
               </span>
@@ -108,13 +111,14 @@ export default function SavedOpener({
 
           {!isBookmarked && (
             <button
+              type="button"
               onClick={handleClick}
               disabled={loading}
               className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               style={{
                 background: isPublic
                   ? "rgba(255,255,255,0.06)"
-                  : "linear-gradient(135deg, #ec4899, #8b5cf6)",
+                  : "var(--accent-gradient)",
                 color: isPublic ? "rgba(255,255,255,0.4)" : "white",
                 border: isPublic ? "1px solid rgba(255,255,255,0.1)" : "none",
               }}
@@ -157,7 +161,7 @@ export default function SavedOpener({
                 className="h-full rounded-full transition-all duration-500"
                 style={{
                   width: `${(progressToNext / EARN_BACK_THRESHOLD) * 100}%`,
-                  background: "linear-gradient(90deg, #ec4899, #8b5cf6)",
+                  background: "var(--accent-gradient)",
                 }}
               />
             </div>

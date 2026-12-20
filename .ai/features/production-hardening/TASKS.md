@@ -140,7 +140,7 @@ Task 1 (Vitest, типи, константи, .env.example)
 
 ---
 
-## Task 8: Виправлення `PricingClient`, `BuyFlamesModal`, `/explore`, `/saved`, `TopOpener` та `layout`/`AppSidebar`
+## Task 8: Виправлення `PricingClient`, `BuyFlamesModal`, `/explore`, `/saved`, `TopOpener` та `layout`/`AppSidebar` — `[x] Виконано`
 - **Ціль і AC:** Вирішити баги авторизації/помилок у чекауті, узгодити `7+`, виправити `/explore` та `/saved`, зафіксувати `SidebarTrigger` і прибрати Vercel-аналітику (AC-8, AC-9, AC-10, AC-11).
 - **Файли:**
   - `src/components/PricingClient.tsx` (замінити `window.location.href` мутацію для сумісності з `react-hooks/immutability`, перевіряти `isSignedIn` та `!res.ok`, показувати баланс, оновити текст на `7+`)
@@ -156,7 +156,7 @@ Task 1 (Vitest, типи, константи, .env.example)
 
 ---
 
-## Task 9: Уніфікація бренду, SEO, Legal, `tips/page.tsx` та фінальна верифікація
+## Task 9: Уніфікація бренду, SEO, Legal, `tips/page.tsx` та фінальна верифікація — `[x] Виконано` — `[/] В роботі`
 - **Ціль і AC:** Виправити 13 помилок ESLint у `tips`, оновити юридичні тексти й SEO під **Rate My Opener** + `NEXT_PUBLIC_APP_URL` + Cloudflare Workers + OpenRouter, прибрати зайві Vercel-пакети (AC-11).
 - **Файли:**
   - `src/app/tips/page.tsx` (екранування сутностей, узгодження формулювання про калібрування AI)

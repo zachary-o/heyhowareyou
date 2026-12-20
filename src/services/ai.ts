@@ -3,6 +3,7 @@ import {
   parseImproveResult,
   parseRateResult,
 } from "@/lib/validation";
+import { getSiteUrl } from "@/lib/site";
 import { buildImproveSystemPrompt } from "@/prompts/improve";
 import { buildRateSystemPrompt, readRuntimeEnv } from "@/prompts/rate";
 import type {
@@ -17,7 +18,6 @@ const GROQ_MODEL = "llama-3.3-70b-versatile";
 
 const OPENROUTER_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
 const DEFAULT_OPENROUTER_MODEL = "google/gemini-2.0-flash-001";
-const DEFAULT_APP_URL = "https://ratemyopener.com";
 
 export type AiEnv = {
   groqApiKey?: string;
@@ -143,7 +143,7 @@ async function requestChatCompletion(
 
   if (useMultimodal) {
     const appUrl =
-      resolveEnvValue(env?.appUrl, "NEXT_PUBLIC_APP_URL") ?? DEFAULT_APP_URL;
+      resolveEnvValue(env?.appUrl, "NEXT_PUBLIC_APP_URL") ?? getSiteUrl();
     headers["HTTP-Referer"] = appUrl;
   }
 

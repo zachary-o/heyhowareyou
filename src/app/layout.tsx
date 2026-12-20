@@ -1,36 +1,36 @@
 import { AppSidebar } from "@/components/AppSidebar"
 import Blobs from "@/components/Blobs"
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
+import { SITE_DESCRIPTION, SITE_NAME, getSiteUrl } from "@/lib/site"
 import { cn } from "@/lib/utils"
 import { ClerkProvider } from "@clerk/nextjs"
 import { auth, currentUser } from "@clerk/nextjs/server"
-import { Analytics } from "@vercel/analytics/next"
-import { SpeedInsights } from "@vercel/speed-insights/next"
 import type { Metadata } from "next"
 import { Geist } from "next/font/google"
 import { cookies } from "next/headers"
 import "./globals.css"
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" })
+const siteUrl = getSiteUrl()
 
 export const metadata: Metadata = {
   title: {
-    default: "Rate My Opener",
-    template: "%s | Rate My Opener",
+    default: SITE_NAME,
+    template: `%s | ${SITE_NAME}`,
   },
-  description: "AI-powered dating opener rater",
-  metadataBase: new URL("https://ratemyopener.com"),
+  description: SITE_DESCRIPTION,
+  metadataBase: new URL(siteUrl),
   openGraph: {
-    title: "Rate My Opener",
-    description: "AI-powered dating opener rater",
-    url: "https://ratemyopener.com",
-    siteName: "Rate My Opener",
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
+    url: siteUrl,
+    siteName: SITE_NAME,
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Rate My Opener",
-    description: "AI-powered dating opener rater",
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
   },
   robots: {
     index: true,
@@ -51,13 +51,14 @@ export default async function RootLayout({
     <ClerkProvider>
       <html lang="en" className={cn("font-sans", geist.variable)}>
         <body>
-          <Analytics />
-          <SpeedInsights />
           <SidebarProvider defaultOpen={defaultOpen}>
             <AppSidebar userId={userId} firstName={user?.firstName ?? null} />
-            <main className="relative min-h-screen w-full overflow-hidden bg-[#0a0a0f] flex flex-col items-center justify-center px-4 py-12">
+            <main
+              className="relative min-h-screen w-full overflow-hidden flex flex-col items-center justify-center px-4 py-12 md:peer-data-[state=expanded]:[--sidebar-offset:var(--sidebar-width)]"
+              style={{ backgroundColor: "var(--bg-canvas)" }}
+            >
               <Blobs />
-              <SidebarTrigger className="z-50 absolute top-4 left-4 cursor-pointer text-white/40 hover:text-white/70 hover:bg-white/5 border border-white/10 rounded-lg transition-all duration-200" />
+              <SidebarTrigger className="z-40 fixed top-4 left-[calc(1rem+var(--sidebar-offset,0px))] cursor-pointer text-white/40 hover:text-white/70 hover:bg-white/5 border border-white/10 rounded-lg transition-[left,color,background-color] duration-200 ease-linear" />
               {children}
             </main>
           </SidebarProvider>
