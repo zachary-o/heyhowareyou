@@ -1,6 +1,7 @@
 import { AppSidebar } from "@/components/AppSidebar"
 import Blobs from "@/components/Blobs"
 import { MobileHeader } from "@/components/MobileHeader"
+import { TopLoadingBar } from "@/components/TopLoadingBar"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { SITE_DESCRIPTION, SITE_NAME, getSiteUrl } from "@/lib/site"
@@ -11,6 +12,7 @@ import { auth, currentUser } from "@clerk/nextjs/server"
 import type { Metadata } from "next"
 import { Geist } from "next/font/google"
 import { cookies } from "next/headers"
+import { Suspense } from "react"
 import "./globals.css"
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" })
@@ -71,6 +73,9 @@ export default async function RootLayout({
     <ClerkProvider>
       <html lang="en" className={cn("font-sans", geist.variable)}>
         <body style={{ backgroundColor: "var(--bg-canvas)" }}>
+          <Suspense fallback={null}>
+            <TopLoadingBar />
+          </Suspense>
           <Blobs />
           <TooltipProvider delayDuration={150}>
             <SidebarProvider

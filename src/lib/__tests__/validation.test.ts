@@ -4,16 +4,20 @@ import {
   DATING_APPS,
   MAX_FEEDBACK_LENGTH,
   MAX_OPENER_LENGTH,
+  MAX_SAVED_SEARCH_LENGTH,
   MAX_SCREENSHOT_BASE64_LENGTH,
   MAX_SCREENSHOTS,
   MAX_TOTAL_SCREENSHOTS_BASE64_LENGTH,
   MIN_PUBLIC_SCORE,
 } from "@/consts";
 import {
+  escapeIlikePattern,
   extractJsonString,
   parseImproveResult,
   parseRateResult,
+  parseSavedSearchParams,
   validateBookmarkRequest,
+  validateDeleteOpenerRequest,
   validateImproveRequest,
   validatePatchOpenerRequest,
   validateRateRequest,
@@ -469,5 +473,110 @@ describe("parseImproveResult", () => {
     expect(() => parseImproveResult('{"variants": "not-an-array"}')).toThrow();
     expect(() => parseImproveResult("{}")).toThrow();
     expect(() => parseImproveResult("invalid json")).toThrow();
+  });
+});
+
+describe("parseSavedSearchParams", () => {
+  it("returns default query params when given an empty object", () => {
+    expect(parseSavedSearchParams({})).toEqual({
+      tab: "my",
+      q: "",
+      sort: "newest",
+      page: 1,
+    });
+  });
+
+  it("accepts valid tab values and falls back to 'my' for unknown values", () => {
+    expect(parseSavedSearchParams({ tab: "my" }).tab).toBe("my");
+    expect(parseSavedSearchParams({ tab: "bookmarked" }).tab).toBe("bookmarked");
+
+    for (const invalidTab of ["", "all", "explore", "BOOKMARKED", "invalid"]) {
+      expect(parseSavedSearchParams({ tab: invalidTab }).tab).toBe("my");
+    }
+  });
+
+  it("accepts all valid sort values and falls back to 'newest' for invalid values", () => {
+    for (const sort of ["newest", "oldest", "score_desc", "score_asc"] as const) {
+      expect(parseSavedSearchParams({ sort }).sort).toBe(sort);
+    }
+
+    for (const invalidSort of ["", "popular", "SCORE_DESC", "asc", "invalid"]) {
+      expect(parseSavedSearchParams({ sort: invalidSort }).sort).toBe("newest");
+    }
+  });
+
+  it("trims search query, preserves casing, and caps length at MAX_SAVED_SEARCH_LENGTH", () => {
+    expect(parseSavedSearchParams({ q: "  Hey Dog!  " }).q).toBe("Hey Dog!");
+    expect(parseSavedSearchParams({ q: "   " }).q).toBe("");
+
+    const paddedMax = `  ${"A".repeat(MAX_SAVED_SEARCH_LENGTH)}  `;
+    expect(parseSavedSearchParams({ q: paddedMax }).q).toBe(
+      "A".repeat(MAX_SAVED_SEARCH_LENGTH)
+    );
+
+    const overMax = "x".repeat(MAX_SAVED_SEARCH_LENGTH + 25);
+    const parsedOverMax = parseSavedSearchParams({ q: overMax }).q;
+    expect(parsedOverMax).toHaveLength(MAX_SAVED_SEARCH_LENGTH);
+    expect(parsedOverMax).toBe("x".repeat(MAX_SAVED_SEARCH_LENGTH));
+  });
+
+  it("parses positive integer page strings and clamps invalid values to safe positive integers >= 1", () => {
+    expect(parseSavedSearchParams({ page: "1" }).page).toBe(1);
+    expect(parseSavedSearchParams({ page: "2" }).page).toBe(2);
+    expect(parseSavedSearchParams({ page: "15" }).page).toBe(15);
+
+    for (const invalidPage of ["0", "-3", "-1", "abc", "", "   ", "NaN"]) {
+      expect(parseSavedSearchParams({ page: invalidPage }).page).toBe(1);
+    }
+
+    const decimalPage = parseSavedSearchParams({ page: "2.9" }).page;
+    expect(Number.isInteger(decimalPage)).toBe(true);
+    expect(decimalPage).toBeGreaterThanOrEqual(1);
+    expect([1, 2]).toContain(decimalPage);
+  });
+});
+
+describe("escapeIlikePattern", () => {
+  it("escapes backslash, percent, and underscore while leaving normal text untouched", () => {
+    expect(escapeIlikePattern("")).toBe("");
+    expect(escapeIlikePattern("Hey, nice dog!")).toBe("Hey, nice dog!");
+    expect(escapeIlikePattern("100%")).toBe("100\\%");
+    expect(escapeIlikePattern("snake_case")).toBe("snake\\_case");
+    expect(escapeIlikePattern("back\\slash")).toBe("back\\\\slash");
+    expect(escapeIlikePattern("50%_off\\deal")).toBe("50\\%\\_off\\\\deal");
+  });
+});
+
+describe("validateDeleteOpenerRequest", () => {
+  it("accepts an object with a valid UUID id", () => {
+    expect(validateDeleteOpenerRequest({ id: VALID_UUID })).toEqual({
+      ok: true,
+      data: { id: VALID_UUID },
+    });
+  });
+
+  it("rejects non-object bodies, missing id, non-string id, empty id, or invalid UUID", () => {
+    for (const body of [
+      null,
+      undefined,
+      "str",
+      123,
+      [],
+      [VALID_UUID],
+      {},
+      { id: 123 },
+      { id: null },
+      { id: "" },
+      { id: "   " },
+      { id: "not-a-uuid" },
+      { id: "550e8400-e29b-41d4-a716-44665544000" },
+    ]) {
+      const res = validateDeleteOpenerRequest(body);
+      expect(res.ok).toBe(false);
+      if (!res.ok) {
+        expect(res.status).toBe(400);
+        expect(res.error.length).toBeGreaterThan(0);
+      }
+    }
   });
 });

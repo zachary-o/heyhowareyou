@@ -3,6 +3,7 @@ import {
   DATING_APPS,
   MAX_FEEDBACK_LENGTH,
   MAX_OPENER_LENGTH,
+  MAX_SAVED_SEARCH_LENGTH,
   MAX_SCREENSHOT_BASE64_LENGTH,
   MAX_SCREENSHOTS,
   MAX_TOTAL_SCREENSHOTS_BASE64_LENGTH,
@@ -11,8 +12,12 @@ import {
 import type {
   AllowedImageMime,
   DatingApp,
+  DeleteOpenerRequest,
   ImproveResponse,
   RatingMode,
+  SavedQueryParams,
+  SavedSort,
+  SavedTab,
   ScreenshotPayload,
 } from "@/types";
 
@@ -59,6 +64,12 @@ export type ParsedRateResult = {
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BASE64_REGEX = /^[A-Za-z0-9+/]+={0,2}$/;
+const SAVED_SORTS: readonly SavedSort[] = [
+  "newest",
+  "oldest",
+  "score_desc",
+  "score_asc",
+];
 
 function fail(error: string, status: 400 | 413 = 400): ValidationFailure {
   return { ok: false, error, status };
@@ -66,6 +77,23 @@ function fail(error: string, status: 400 | 413 = 400): ValidationFailure {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function validateBodyUuidField(
+  body: unknown,
+  field: string,
+  errorMessage: string
+): ValidationResult<{ record: Record<string, unknown>; uuid: string }> {
+  if (!isRecord(body)) {
+    return fail("Invalid request body");
+  }
+
+  const uuid = body[field];
+  if (typeof uuid !== "string" || !UUID_REGEX.test(uuid)) {
+    return fail(errorMessage);
+  }
+
+  return { ok: true, data: { record: body, uuid } };
 }
 
 function validateTrimmedText(
@@ -293,55 +321,90 @@ export function validateSaveRequest(
 }
 
 /**
- * Validates the request body for PATCH /api/openers.
+ * Validates the request body for PATCH /api/opener.
  */
 export function validatePatchOpenerRequest(
   body: unknown
 ): ValidationResult<PatchOpenerRequest> {
-  if (!isRecord(body)) {
-    return fail("Invalid request body");
-  }
+  const base = validateBodyUuidField(body, "id", "Invalid opener id");
+  if (!base.ok) return base;
 
-  if (typeof body.id !== "string" || !UUID_REGEX.test(body.id)) {
-    return fail("Invalid opener id");
-  }
-
-  if (typeof body.is_public !== "boolean") {
+  if (typeof base.data.record.is_public !== "boolean") {
     return fail("is_public must be a boolean");
   }
 
   return {
     ok: true,
     data: {
-      id: body.id,
-      is_public: body.is_public,
+      id: base.data.uuid,
+      is_public: base.data.record.is_public,
     },
   };
 }
 
 /**
- * Validates the request body for POST /api/bookmarks.
+ * Validates the request body for DELETE /api/opener.
  */
-export function validateBookmarkRequest(
+export function validateDeleteOpenerRequest(
   body: unknown
-): ValidationResult<BookmarkRequest> {
-  if (!isRecord(body)) {
-    return fail("Invalid request body");
-  }
-
-  if (
-    typeof body.opener_id !== "string" ||
-    !UUID_REGEX.test(body.opener_id)
-  ) {
-    return fail("Invalid opener_id");
-  }
+): ValidationResult<DeleteOpenerRequest> {
+  const base = validateBodyUuidField(body, "id", "Invalid opener id");
+  if (!base.ok) return base;
 
   return {
     ok: true,
     data: {
-      opener_id: body.opener_id,
+      id: base.data.uuid,
     },
   };
+}
+
+/**
+ * Validates the request body for POST /api/bookmark.
+ */
+export function validateBookmarkRequest(
+  body: unknown
+): ValidationResult<BookmarkRequest> {
+  const base = validateBodyUuidField(body, "opener_id", "Invalid opener_id");
+  if (!base.ok) return base;
+
+  return {
+    ok: true,
+    data: {
+      opener_id: base.data.uuid,
+    },
+  };
+}
+
+/**
+ * Normalizes and validates query parameters for the /saved page.
+ */
+export function parseSavedSearchParams(raw: {
+  tab?: string;
+  q?: string;
+  sort?: string;
+  page?: string;
+}): SavedQueryParams {
+  const tab: SavedTab = raw.tab === "bookmarked" ? "bookmarked" : "my";
+  const sort: SavedSort =
+    typeof raw.sort === "string" && SAVED_SORTS.includes(raw.sort as SavedSort)
+      ? (raw.sort as SavedSort)
+      : "newest";
+  const q = typeof raw.q === "string"
+    ? raw.q.trim().slice(0, MAX_SAVED_SEARCH_LENGTH)
+    : "";
+  const parsedPage =
+    typeof raw.page === "string" ? Number.parseInt(raw.page, 10) : NaN;
+  const page = Number.isInteger(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
+
+  return { tab, q, sort, page };
+}
+
+/**
+ * Escapes SQL ILIKE wildcards and escape characters for safe substring matching.
+ */
+export function escapeIlikePattern(input: string): string {
+  return input.replace(/[\\%_]/g, "\\$&");
 }
 
 /**

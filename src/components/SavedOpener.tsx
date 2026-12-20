@@ -1,53 +1,62 @@
-"use client"
+"use client";
 
-import { EARN_BACK_THRESHOLD } from "@/consts"
-import { getScoreColor } from "@/utils"
-import { useUser } from "@clerk/nextjs"
-import { useState } from "react"
-import { OpenerType } from "../types/index"
-import CopyToClipboard from "./CopyToClipboard"
+import { EARN_BACK_THRESHOLD } from "@/consts";
+import { getScoreColor } from "@/utils";
+import { useUser } from "@clerk/nextjs";
+import { BookmarkX, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { OpenerType } from "../types/index";
+import CopyToClipboard from "./CopyToClipboard";
 
 export default function SavedOpener({
   opener,
   isBookmarked,
+  onRequestDelete,
+  onRequestRemoveBookmark,
 }: {
-  opener: OpenerType
-  isBookmarked: boolean
+  opener: OpenerType;
+  isBookmarked: boolean;
+  onRequestDelete?: (opener: OpenerType) => void;
+  onRequestRemoveBookmark?: (opener: OpenerType) => void;
 }) {
-  const [loading, setLoading] = useState(false)
-  const [isPublic, setIsPublic] = useState(opener.is_public)
-  const [error, setError] = useState("")
-  const { user } = useUser()
+  const [loading, setLoading] = useState(false);
+  const [isPublic, setIsPublic] = useState(opener.is_public);
+  const [error, setError] = useState("");
+  const { user } = useUser();
+  const router = useRouter();
 
-  const scoreColor = getScoreColor(opener.score)
-  const bookmarkCount = opener.bookmark_count ?? 0
-  const highWater = Math.max(bookmarkCount, opener.earn_back_high_water ?? 0)
-  const earnedCredits = Math.floor(highWater / EARN_BACK_THRESHOLD)
-  const progressToNext = bookmarkCount % EARN_BACK_THRESHOLD
+  const scoreColor = getScoreColor(opener.score);
+  const bookmarkCount = opener.bookmark_count ?? 0;
+  const highWater = Math.max(bookmarkCount, opener.earn_back_high_water ?? 0);
+  const earnedCredits = Math.floor(highWater / EARN_BACK_THRESHOLD);
+  const progressToNext = bookmarkCount % EARN_BACK_THRESHOLD;
 
-  const handleClick = async () => {
-    if (!user) return
+  const handleTogglePublic = async () => {
+    if (!user || loading) return;
 
-    setLoading(true)
-    setError("")
-    setIsPublic((prev) => !prev)
+    const nextPublic = !isPublic;
+    setLoading(true);
+    setError("");
+    setIsPublic(nextPublic);
 
     try {
       const res = await fetch("/api/opener", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: opener.id, is_public: !isPublic }),
-      })
+        body: JSON.stringify({ id: opener.id, is_public: nextPublic }),
+      });
 
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || "Failed to update")
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error || "Failed to update");
+      router.refresh();
     } catch (e: unknown) {
-      setIsPublic((prev) => !prev)
-      setError(e instanceof Error ? e.message : "Something went wrong")
+      setIsPublic(!nextPublic);
+      setError(e instanceof Error ? e.message : "Something went wrong");
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   return (
     <div className="relative rounded-2xl border border-white/10 bg-white/4 backdrop-blur-xl overflow-hidden transition-all duration-200 hover:border-white/20 hover:bg-white/6">
@@ -66,7 +75,7 @@ export default function SavedOpener({
       </p>
 
       {/* Bottom row */}
-      <div className="px-5 pb-4 flex flex-row items-center justify-between gap-3">
+      <div className="px-5 pb-4 flex flex-wrap items-center justify-between gap-3">
         {/* Score badge */}
         <div className="flex items-center gap-2">
           <div
@@ -103,34 +112,69 @@ export default function SavedOpener({
               <span aria-hidden="true">🔖</span> {bookmarkCount}
             </div>
           )}
+
+          {isBookmarked && !opener.is_public && (
+            <span className="text-[11px] text-white/35 px-2 py-0.5 rounded-full border border-white/10 bg-white/4">
+              Hidden from Explore
+            </span>
+          )}
         </div>
 
         {/* Right side actions */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <CopyToClipboard text={opener.text} />
 
-          {!isBookmarked && (
-            <button
-              type="button"
-              onClick={handleClick}
-              disabled={loading}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-              style={{
-                background: isPublic
-                  ? "rgba(255,255,255,0.06)"
-                  : "var(--accent-gradient)",
-                color: isPublic ? "rgba(255,255,255,0.4)" : "white",
-                border: isPublic ? "1px solid rgba(255,255,255,0.1)" : "none",
-              }}
-            >
-              {loading ? (
-                <span className="w-3 h-3 border border-white/40 border-t-white rounded-full animate-spin" />
-              ) : isPublic ? (
-                "Make private"
-              ) : (
-                "Share with others 🔥"
+          {!isBookmarked ? (
+            <>
+              <button
+                type="button"
+                onClick={() => void handleTogglePublic()}
+                disabled={loading}
+                className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                style={{
+                  background: isPublic
+                    ? "rgba(255,255,255,0.06)"
+                    : "var(--accent-gradient)",
+                  color: isPublic ? "rgba(255,255,255,0.45)" : "white",
+                  border: isPublic
+                    ? "1px solid rgba(255,255,255,0.1)"
+                    : "none",
+                }}
+              >
+                {loading ? (
+                  <span className="w-3 h-3 border border-white/40 border-t-white rounded-full animate-spin" />
+                ) : isPublic ? (
+                  "Make private"
+                ) : (
+                  "Share with others 🔥"
+                )}
+              </button>
+
+              {onRequestDelete && (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => onRequestDelete(opener)}
+                  aria-label="Delete opener"
+                  title="Delete opener"
+                  className="p-2 rounded-xl text-white/30 hover:text-red-400 hover:bg-red-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <Trash2 size={15} aria-hidden="true" />
+                </button>
               )}
-            </button>
+            </>
+          ) : (
+            onRequestRemoveBookmark && (
+              <button
+                type="button"
+                onClick={() => onRequestRemoveBookmark(opener)}
+                aria-label="Remove bookmark"
+                title="Remove bookmark"
+                className="p-2 rounded-xl text-white/30 hover:text-red-400 hover:bg-red-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 transition-colors cursor-pointer"
+              >
+                <BookmarkX size={15} aria-hidden="true" />
+              </button>
+            )
           )}
         </div>
       </div>
@@ -141,7 +185,9 @@ export default function SavedOpener({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-              <span className="text-xs text-green-400/60">Visible in Top Openers</span>
+              <span className="text-xs text-green-400/60">
+                Visible in Top Openers
+              </span>
             </div>
 
             {/* Earn-back indicator */}
@@ -172,5 +218,5 @@ export default function SavedOpener({
       {/* Error */}
       {error && <p className="px-5 pb-4 text-xs text-red-400/70">{error}</p>}
     </div>
-  )
+  );
 }

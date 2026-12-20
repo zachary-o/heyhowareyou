@@ -25,7 +25,8 @@
 supabase/
 ├── config.jsonc                  # Конфігурація Supabase CLI
 └── migrations/
-    └── 0001_initial_schema.sql   # Таблиці, індекси, RLS та атомарні RPC
+    ├── 0001_initial_schema.sql   # Таблиці, індекси, RLS та атомарні RPC
+    └── 0002_saved_openers_query.sql # Індекс та RPC пошуку/сортування закладок
 
 src/
 ├── middleware.ts                 # Clerk middleware для App Router та /api
@@ -34,7 +35,9 @@ src/
 │   ├── globals.css               # Tailwind v4 + семантичні токени дизайну
 │   ├── page.tsx                  # Головна (рендерить HomeClient)
 │   ├── explore/page.tsx          # Top Openers (auth + is_premium, score >= 7, пагінація)
-│   ├── saved/page.tsx            # Мої збережені та публічні закладки
+│   ├── saved/
+│   │   ├── page.tsx              # Мої збережені та закладки (вкладки, пошук, сортування, пагінація)
+│   │   └── loading.tsx           # Skeleton стан завантаження /saved
 │   ├── pricing/page.tsx          # Тарифи (рендерить PricingClient)
 │   ├── tips/page.tsx             # Статична сторінка порад
 │   ├── sign-in/[[...sign-in]]/   # Clerk SignIn
@@ -47,7 +50,7 @@ src/
 │       ├── rate/route.ts         # POST: оцінка + rate limit + підписаний ratingToken
 │       ├── improve/route.ts      # POST: 2–3 варіанти з app/screenshots контекстом
 │       ├── save/route.ts         # POST: збереження з перевіркою ratingToken
-│       ├── opener/route.ts       # PATCH: перемикання is_public (лише score >= 7)
+│       ├── opener/route.ts       # PATCH (is_public >= 7) / DELETE (видалення свого опенера)
 │       ├── bookmark/route.ts     # POST / DELETE: атомарні RPC закладки + earn-back
 │       ├── credits/route.ts      # GET: баланс Flames
 │       ├── me/route.ts           # GET: статус isPremium
@@ -59,10 +62,12 @@ src/
 │   ├── rate.ts                   # Версіонований промпт оцінки та APP_CONTEXT
 │   └── improve.ts                # Версіонований промпт покращення (2–3 варіанти)
 ├── services/
-│   └── ai.ts                     # Інкапсуляція Groq / Gemini / OpenRouter API та AI_MOCK викликів
+│   ├── ai.ts                     # Інкапсуляція Groq / Gemini / OpenRouter API та AI_MOCK викликів
+│   └── saved.ts                  # Сервіс вибірки, пошуку, сортування та пагінації /saved
 ├── lib/
 │   ├── api-helpers.ts            # Спільні хелпери auth, JSON, rateLimit, credits
 │   ├── credits-events.ts         # Кастомна подія клієнта FLAMES_UPDATED_EVENT / emitFlamesUpdated
+│   ├── loading-events.ts         # Кастомні події глобального прогрес-бару start/stopGlobalLoading
 │   ├── crypto.ts                 # timingSafeEqual, ratingToken HMAC, Paddle/Clerk signatures
 │   ├── image-compression.ts      # Клієнтське стиснення скріншотів (<= 1024px JPEG)
 │   ├── ratelimit.ts              # Upstash Redis rate limiter + IP extraction
@@ -79,7 +84,9 @@ src/
 │   ├── HomeClient.tsx            # Основний флоу оцінки, скріншотів, improve, save/share
 │   ├── PricingClient.tsx         # Сторінка тарифів
 │   ├── BuyFlamesModal.tsx        # Модалка купівлі пакетів Flames
-│   ├── SavedOpener.tsx           # Картка збереженого опенера + прогрес earn-back
+│   ├── SavedClient.tsx           # Клієнт /saved: 2 вкладки, пошук, сортування, пагінація, модалки видалення
+│   ├── SavedOpener.tsx           # Картка опенера в /saved (публічність, earn-back, видалення/зняття закладки)
+│   ├── TopLoadingBar.tsx         # Глобальна верхня смужка прогресу переходів/перезавантажень
 │   ├── TopOpener.tsx             # Картка публічного опенера в /explore
 │   └── CopyToClipboard.tsx       # Кнопка копіювання тексту
 ├── consts/index.ts               # FLAME_PACKS (15/35/100) та всі бізнес-константи
@@ -96,7 +103,7 @@ src/
 - **`saved_openers`:** `(user_id, opener_id)` composite PK + unique index.
 - **`processed_transactions`:** `transaction_id` (PK idempotency key), `event_type`, `user_id`, `item`, `processed_at`.
 - **RLS:** увімкнено на всіх 4 таблицях.
-- **RPC-функції:** `deduct_credits`, `increment_user_credits`, `adjust_user_credits_floor`, `add_public_bookmark`, `remove_public_bookmark`.
+- **RPC-функції:** `deduct_credits`, `increment_user_credits`, `adjust_user_credits_floor`, `add_public_bookmark`, `remove_public_bookmark`, `list_user_bookmarked_openers`.
 
 ---
 

@@ -41,7 +41,7 @@ vi.mock("@/services/ai", () => ({
 
 import { POST as bookmarkPost, DELETE as bookmarkDelete } from "@/app/api/bookmark/route";
 import { POST as improvePost } from "@/app/api/improve/route";
-import { PATCH as openerPatch } from "@/app/api/opener/route";
+import { DELETE as openerDelete, PATCH as openerPatch } from "@/app/api/opener/route";
 import { POST as ratePost } from "@/app/api/rate/route";
 import { POST as savePost } from "@/app/api/save/route";
 
@@ -71,14 +71,26 @@ type SupabaseRecorder = {
     values: Record<string, unknown>;
     filters: Record<string, unknown>;
   }>;
+  deleteCalls: Array<{
+    table: string;
+    filters: Record<string, unknown>;
+  }>;
 };
 
-function setupSupabaseTables(initialOpeners: OpenerRow[] = []): SupabaseRecorder {
+type SetupSupabaseOptions = {
+  deleteError?: { code?: string; message: string } | null;
+};
+
+function setupSupabaseTables(
+  initialOpeners: OpenerRow[] = [],
+  options: SetupSupabaseOptions = {}
+): SupabaseRecorder {
   const recorder: SupabaseRecorder = {
     rows: initialOpeners.map((row) => ({ ...row })),
     upsertCalls: [],
     insertCalls: [],
     updateCalls: [],
+    deleteCalls: [],
   };
 
   mocks.from.mockImplementation((table: string) => {
@@ -152,6 +164,25 @@ function setupSupabaseTables(initialOpeners: OpenerRow[] = []): SupabaseRecorder
           return { data: matches[0] ?? null, error: null };
         }
         return { data: matches, error: null };
+      }
+
+      if (table === "openers" && mode === "delete") {
+        recorder.deleteCalls.push({ table, filters: { ...filters } });
+        if (options.deleteError) {
+          return { data: null, error: options.deleteError };
+        }
+        const matches = matchRows();
+        const matchIds = new Set(matches.map((row) => row.id));
+        recorder.rows = recorder.rows.filter((row) => !matchIds.has(row.id));
+        if (cardinality === "single") {
+          return matches[0]
+            ? { data: matches[0], error: null }
+            : { data: null, error: { code: "PGRST116", message: "0 rows" } };
+        }
+        if (cardinality === "maybeSingle") {
+          return { data: matches[0] ?? null, error: null };
+        }
+        return { data: matches, count: matches.length, error: null };
       }
 
       return { data: null, error: null };
@@ -993,6 +1024,141 @@ describe("POST /api/bookmark & DELETE /api/bookmark", () => {
     expect(body).toEqual({
       success: true,
       bookmark_count: 3,
+    });
+  });
+});
+
+describe("DELETE /api/opener", () => {
+  it("returns 401 when unauthenticated", async () => {
+    mocks.auth.mockResolvedValue({ userId: null });
+    const db = setupSupabaseTables([
+      {
+        id: VALID_UUID,
+        user_id: "user_123",
+        text: "My saved opener",
+        score: 8,
+        feedback: "Strong",
+        is_public: false,
+      },
+    ]);
+
+    const req = makeJsonRequest("http://localhost/api/opener", "DELETE", {
+      id: VALID_UUID,
+    });
+    const res = await openerDelete(req);
+
+    expect(res.status).toBe(401);
+    expect(db.deleteCalls).toHaveLength(0);
+    expect(db.rows).toHaveLength(1);
+  });
+
+  it("returns 400 on invalid JSON body", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    const db = setupSupabaseTables();
+
+    const req = makeRawRequest("http://localhost/api/opener", "DELETE", "{bad-json");
+    const res = await openerDelete(req);
+
+    expect(res.status).toBe(400);
+    expect(db.deleteCalls).toHaveLength(0);
+  });
+
+  it("returns 400 for invalid or non-UUID id", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    const db = setupSupabaseTables();
+
+    const req = makeJsonRequest("http://localhost/api/opener", "DELETE", {
+      id: "not-a-valid-uuid",
+    });
+    const res = await openerDelete(req);
+
+    expect(res.status).toBe(400);
+    expect(db.deleteCalls).toHaveLength(0);
+  });
+
+  it("returns 404 when opener does not exist", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    setupSupabaseTables([]);
+
+    const req = makeJsonRequest("http://localhost/api/opener", "DELETE", {
+      id: VALID_UUID,
+    });
+    const res = await openerDelete(req);
+
+    expect(res.status).toBe(404);
+  });
+
+  it("returns 404 when opener belongs to another user and does not delete it", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    const db = setupSupabaseTables([
+      {
+        id: VALID_UUID,
+        user_id: "user_other",
+        text: "Another user's opener",
+        score: 9,
+        feedback: "Great",
+        is_public: true,
+      },
+    ]);
+
+    const req = makeJsonRequest("http://localhost/api/opener", "DELETE", {
+      id: VALID_UUID,
+    });
+    const res = await openerDelete(req);
+
+    expect(res.status).toBe(404);
+    expect(db.rows).toHaveLength(1);
+  });
+
+  it("returns 500 when Supabase delete returns an unexpected database error", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    setupSupabaseTables(
+      [
+        {
+          id: VALID_UUID,
+          user_id: "user_123",
+          text: "My saved opener",
+          score: 8,
+          feedback: "Strong",
+          is_public: false,
+        },
+      ],
+      { deleteError: { code: "XX000", message: "Unexpected database failure" } }
+    );
+
+    const req = makeJsonRequest("http://localhost/api/opener", "DELETE", {
+      id: VALID_UUID,
+    });
+    const res = await openerDelete(req);
+
+    expect(res.status).toBe(500);
+  });
+
+  it("deletes own opener and returns 200 { success: true }", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    const db = setupSupabaseTables([
+      {
+        id: VALID_UUID,
+        user_id: "user_123",
+        text: "My saved opener",
+        score: 8,
+        feedback: "Strong",
+        is_public: true,
+      },
+    ]);
+
+    const req = makeJsonRequest("http://localhost/api/opener", "DELETE", {
+      id: VALID_UUID,
+    });
+    const res = await openerDelete(req);
+    const body = (await res.json()) as { success: boolean };
+
+    expect(res.status).toBe(200);
+    expect(body).toEqual({ success: true });
+    expect(db.rows).toHaveLength(0);
+    expect(db.deleteCalls[0]?.filters).toEqual({
+      id: VALID_UUID,
+      user_id: "user_123",
     });
   });
 });

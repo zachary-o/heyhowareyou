@@ -10,6 +10,8 @@ export const MAX_FEEDBACK_LENGTH = 2000;
 export const MAX_SCREENSHOTS = 3;
 export const MAX_SCREENSHOT_BASE64_LENGTH = 2_000_000;
 export const MAX_TOTAL_SCREENSHOTS_BASE64_LENGTH = 4_500_000;
+export const SAVED_PAGE_SIZE = 20;
+export const MAX_SAVED_SEARCH_LENGTH = 100;
 
 export const DATING_APPS: readonly DatingApp[] = [
   "Tinder",

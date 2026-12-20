@@ -36,3 +36,31 @@ export type RateResponse = {
 export type ImproveResponse = {
   variants: string[];
 };
+
+export type SavedTab = "my" | "bookmarked";
+export type SavedSort = "newest" | "oldest" | "score_desc" | "score_asc";
+
+export type SavedQueryParams = {
+  tab: SavedTab;
+  q: string;
+  sort: SavedSort;
+  page: number;
+};
+
+export type SavedPageData = {
+  tab: SavedTab;
+  q: string;
+  sort: SavedSort;
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  myCount: number;
+  bookmarkedCount: number;
+  items: OpenerType[];
+  error?: string;
+};
+
+export type DeleteOpenerRequest = {
+  id: string;
+};

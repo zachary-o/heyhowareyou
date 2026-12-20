@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { MIN_PUBLIC_SCORE } from "@/consts";
 import { jsonError, parseAndValidate, requireAuth } from "@/lib/api-helpers";
 import { supabaseServer } from "@/lib/supabase-server";
-import { validatePatchOpenerRequest } from "@/lib/validation";
+import {
+  validateDeleteOpenerRequest,
+  validatePatchOpenerRequest,
+} from "@/lib/validation";
 
 export async function PATCH(req: NextRequest) {
   const authResult = await requireAuth();
@@ -47,6 +50,39 @@ export async function PATCH(req: NextRequest) {
 
   if (updateError) {
     return jsonError(updateError.message, 500);
+  }
+
+  return NextResponse.json({ success: true });
+}
+
+export async function DELETE(req: NextRequest) {
+  const authResult = await requireAuth();
+  if (!authResult.ok) return authResult.response;
+  const userId = authResult.data;
+
+  const parsed = await parseAndValidate(req, validateDeleteOpenerRequest);
+  if (!parsed.ok) return parsed.response;
+
+  const { id } = parsed.data;
+
+  const { data, error } = await supabaseServer
+    .from("openers")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", userId)
+    .select("id")
+    .maybeSingle();
+
+  if (error) {
+    if (error.code === "PGRST116") {
+      return jsonError("Opener not found.", 404);
+    }
+    console.error("[DELETE /api/opener]", error.message);
+    return jsonError("Failed to delete opener.", 500);
+  }
+
+  if (!data) {
+    return jsonError("Opener not found.", 404);
   }
 
   return NextResponse.json({ success: true });
