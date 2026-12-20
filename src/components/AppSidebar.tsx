@@ -71,7 +71,7 @@ export function AppSidebar({
       />
 
       <SidebarHeader className="relative z-10 px-2 pt-3 pb-1">
-        <div className="flex items-center justify-between gap-2 group-data-[collapsible=icon]:justify-center">
+        <div className="hidden md:flex items-center justify-between gap-2 group-data-[collapsible=icon]:justify-center">
           <SidebarTrigger
             aria-label="Toggle sidebar"
             className="size-9 rounded-xl cursor-pointer text-white/50 hover:text-white/90 hover:bg-white/8 transition-colors"

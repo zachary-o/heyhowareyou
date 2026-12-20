@@ -10,6 +10,7 @@ import {
   MIN_PUBLIC_SCORE,
 } from "@/consts";
 import { compressImageFiles } from "@/lib/image-compression";
+import { emitFlamesUpdated } from "@/lib/credits-events";
 import type {
   DatingApp,
   ImproveResponse,
@@ -92,6 +93,7 @@ export default function HomeClient() {
       const data = await readJsonSafe<{ credits: number }>(res);
       const nextCredits = typeof data.credits === "number" ? data.credits : 0;
       setCredits(nextCredits);
+      emitFlamesUpdated(nextCredits);
       return nextCredits;
     } catch {
       setCredits(0);
@@ -498,9 +500,9 @@ export default function HomeClient() {
           feedback before you hit send.
         </p>
 
-        {/* Credits badge */}
+        {/* Credits badge (desktop; mobile uses MobileHeader) */}
         {isSignedIn && credits !== null && (
-          <div className="inline-flex items-center gap-2 mt-4 px-4 py-1.5 rounded-full border border-white/10 bg-white/5 text-xs">
+          <div className="hidden md:inline-flex items-center gap-2 mt-4 px-4 py-1.5 rounded-full border border-white/10 bg-white/5 text-xs">
             <span aria-hidden="true">🔥</span>
             <span className="text-white/70 font-medium">{credits} Flames</span>
             <button
