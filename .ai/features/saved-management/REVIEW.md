@@ -20,7 +20,7 @@
 ## 2. Матриця Acceptance Criteria (`PRD.md`)
 | AC | Опис | Статус | Перевірка / Примітки |
 | :--- | :--- | :--- | :--- |
-| **AC-1** | Вкладки `My Openers` ↔ `Bookmarked from Explore` + URL | **PASS** | `SavedClient.tsx` (`role="tablist"`, `aria-selected`, лічильники, окремі Empty States, `?tab=`). |
+| **AC-1** | Вкладки `My Openers` ↔ `Bookmarked` + URL | **PASS** | `SavedClient.tsx` (`role="tablist"`, `aria-selected`, лічильники, окремі Empty States, `?tab=`, мобільна адаптивна назва `Bookmarked`). |
 | **AC-2** | Серверний пошук по всій базі вкладки | **PASS** | `getSavedOpenersPage` (`src/services/saved.ts`), `escapeIlikePattern`, RPC `list_user_bookmarked_openers`, кнопка `Clear search`. |
 | **AC-3** | Сортування (`newest`, `oldest`, `score_desc`, `score_asc`) | **PASS** | Сортування до `LIMIT/OFFSET` у БД для обох вкладок (`saved.test.ts` покриває всі 4 режими). |
 | **AC-4** | Пагінація по `20` карток | **PASS** | `SAVED_PAGE_SIZE = 20`, збереження `tab/q/sort/page` в URL, серверний clamping при виході сторінки за межі. |
@@ -36,7 +36,7 @@
 3. **[Medium — Виправлено] Race condition таймера пошуку (`SavedClient.tsx`):** зміна сортування та перехід по сторінках скасовують активний debounce-таймер і передають поточний `searchValue.trim()`.
 4. **[Low — Виправлено] Безпека 500-відповідей, a11y та захист під час мутації:** `DELETE /api/opener` логує DB-помилку на сервері й віддає клієнту загальне `"Failed to delete opener."`; додано `focus-visible:ring-*`, `flex-wrap` на картці та блокування кнопки видалення, поки триває `PATCH`.
 
-*(Залишковий нюанс: на вкладці `My Openers` PostgREST `.ilike()` сприймає символ `*` як wildcard, на відміну від RPC для закладок — низький ризик для пошуку опенерів).*
+5. **Додаткові UI-допрацювання (`Варіант А`):** додано `TopLoadingBar` + `loading-events.ts`, виправлено `appearance-none` + `ChevronDown` із `pr-9` у селекті сортування та `Skeleton`-картки під час `isPending` на `/saved`.
 
 ---
 

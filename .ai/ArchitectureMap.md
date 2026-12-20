@@ -1,6 +1,6 @@
 # Architecture Map (Rate My Opener / `heyhowareyou`)
 
-> Статус: Актуальна архітектура (оновлено після завершення `production-hardening`).
+> Статус: Актуальна архітектура (оновлено після завершення `production-hardening` та `saved-management`).
 
 ## 1. Загальний огляд та стек
 - **Фреймворк:** Next.js `16.2.1` (App Router, React `19.2.3`, TypeScript `5` у `strict` режимі).

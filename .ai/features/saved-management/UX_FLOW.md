@@ -17,7 +17,7 @@ flowchart TD
     LoadErr -- "Так" --> ErrorBanner["Error State + кнопка Try again"]
     LoadErr -- "Ні" --> MainView["Відображення Tabs + Controls + Cards / Empty State"]
 
-    MainView --> SwitchTab["Клік по вкладці: My Openers / Bookmarked from Explore"]
+    MainView --> SwitchTab["Клік по вкладці: My Openers / Bookmarked"]
     SwitchTab -->|"URL ?tab=...&sort=...&page=1 (очищує q)"| LoadData
 
     MainView --> SearchOrSort["Введення пошуку або зміна сортування"]
@@ -49,13 +49,13 @@ flowchart TD
 
 ### 2.1. Loading State
 - **Початкове завантаження маршруту (`src/app/saved/loading.tsx`):** відображення `Skeleton` блоків (таби, рядок пошуку/сортування та 3 скелетони карток).
-- **Перемикання вкладок / пошук / сортування / пагінація (`useTransition`):** контрол пагінації або список отримує м'яку індикацію оновлення (`opacity-60` + невеликий спінер біля контролів), без втрати фокусу в полі пошуку.
+- **Перемикання вкладок / пошук / сортування / пагінація (`useTransition`):** глобальна градієнтна смужка прогресу вгорі екрана (`TopLoadingBar`) + відображення `Skeleton`-карток на місці списку (без стрибків контролів чи спінерів біля селекта).
 - **Мутації (`Share/Make private`, `Delete`, `Remove bookmark`):** кнопки в картці або модалці блокуються (`disabled`), на кнопці дії відображається спінер.
 
 ### 2.2. Empty States
 1. **Порожня вкладка `My Openers` (коли `myCount === 0` і немає пошуку):**
    - Іконка `📭`, заголовок `"No saved openers yet"`, опис `"Rate an opener and save the good ones here."`, посилання-кнопка на `/`.
-2. **Порожня вкладка `Bookmarked from Explore` (коли `bookmarkedCount === 0` і немає пошуку):**
+2. **Порожня вкладка `Bookmarked` (коли `bookmarkedCount === 0` і немає пошуку):**
    - Іконка `🔖`, заголовок `"No bookmarks yet"`, опис `"Browse top openers and save the ones you like."`, посилання-кнопка на `/explore`.
 3. **Порожній результат пошуку (на будь-якій вкладці, коли `q !== ""` і `totalCount === 0`):**
    - Іконка пошуку, заголовок `"No matching openers found"`, опис `"Try a different keyword or clear the search filter."`, кнопка `"Clear search"`.
