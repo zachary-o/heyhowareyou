@@ -1,52 +1,32 @@
-import { supabaseServer } from "@/lib/supabase-server";
 import { NextRequest, NextResponse } from "next/server";
+import { INITIAL_CREDITS } from "@/consts";
+import { jsonError } from "@/lib/api-helpers";
+import { verifyClerkSignature } from "@/lib/crypto";
+import { supabaseServer } from "@/lib/supabase-server";
 
-const INITIAL_CREDITS = 3;
+type ClerkWebhookEvent = {
+  type?: unknown;
+  data?: {
+    id?: unknown;
+  } | null;
+};
 
-async function verifyClerkSignature(
-  rawBody: string,
-  svixId: string,
-  svixTimestamp: string,
-  svixSignature: string,
-  secret: string
-): Promise<boolean> {
-  // Build signed content: id.timestamp.body
-  const signedContent = `${svixId}.${svixTimestamp}.${rawBody}`;
-
-  // Secret is base64 encoded after the "whsec_" prefix
-  const base64Secret = secret.replace("whsec_", "");
-  const keyBytes = Uint8Array.from(atob(base64Secret), (c) => c.charCodeAt(0));
-
-  const key = await crypto.subtle.importKey(
-    "raw",
-    keyBytes,
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"]
-  );
-
-  const mac = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    new TextEncoder().encode(signedContent)
-  );
-
-  const computedSignature =
-    "v1," + btoa(String.fromCharCode(...new Uint8Array(mac)));
-
-  // svix-signature can contain multiple signatures separated by spaces
-  const signatures = svixSignature.split(" ");
-  return signatures.some((sig) => sig === computedSignature);
-}
-
-export async function POST(req: NextRequest) {
-  const svixId = req.headers.get("svix-id")!;
-  const svixTimestamp = req.headers.get("svix-timestamp")!;
-  const svixSignature = req.headers.get("svix-signature")!;
+/**
+ * Verifies and processes Clerk/Svix user lifecycle webhooks.
+ */
+export async function POST(req: NextRequest): Promise<NextResponse> {
+  const svixId = req.headers.get("svix-id");
+  const svixTimestamp = req.headers.get("svix-timestamp");
+  const svixSignature = req.headers.get("svix-signature");
   const rawBody = await req.text();
 
   if (!svixId || !svixTimestamp || !svixSignature) {
-    return NextResponse.json({ error: "Missing headers" }, { status: 400 });
+    return jsonError("Missing headers", 400);
+  }
+
+  const secret = process.env.CLERK_WEBHOOK_SECRET?.trim();
+  if (!secret) {
+    return jsonError("Clerk webhook secret is not configured.", 500);
   }
 
   const isValid = await verifyClerkSignature(
@@ -54,27 +34,38 @@ export async function POST(req: NextRequest) {
     svixId,
     svixTimestamp,
     svixSignature,
-    process.env.CLERK_WEBHOOK_SECRET!
+    secret
   );
 
   if (!isValid) {
-    return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
+    return jsonError("Invalid signature", 400);
   }
 
-  const event = JSON.parse(rawBody) as {
-    type: string;
-    data: { id: string };
-  };
+  let event: ClerkWebhookEvent;
+  try {
+    event = JSON.parse(rawBody) as ClerkWebhookEvent;
+  } catch {
+    return jsonError("Invalid JSON body.", 400);
+  }
+
+  if (typeof event !== "object" || event === null) {
+    return jsonError("Invalid JSON body.", 400);
+  }
 
   if (event.type === "user.created") {
-    const userId = event.data.id;
+    const userId = event.data?.id;
+    if (typeof userId === "string" && userId.length > 0) {
+      const { error } = await supabaseServer
+        .from("users")
+        .upsert(
+          { id: userId, credits: INITIAL_CREDITS, is_premium: false },
+          { onConflict: "id", ignoreDuplicates: true }
+        );
 
-    await supabaseServer
-      .from("users")
-      .upsert(
-        { id: userId, credits: INITIAL_CREDITS, is_premium: false },
-        { onConflict: "id", ignoreDuplicates: true }
-      );
+      if (error) {
+        return jsonError("Failed to initialize user.", 500);
+      }
+    }
   }
 
   return NextResponse.json({ received: true });

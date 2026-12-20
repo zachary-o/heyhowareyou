@@ -1,98 +1,227 @@
-import { supabaseServer } from "@/lib/supabase-server";
 import { NextRequest, NextResponse } from "next/server";
+import { FLAMES_BY_ITEM } from "@/consts";
+import { jsonError } from "@/lib/api-helpers";
+import { verifyPaddleSignature } from "@/lib/crypto";
+import { supabaseServer } from "@/lib/supabase-server";
 
-const FLAMES_BY_ITEM: Record<string, number> = {
-  flames_10: 10,
-  flames_30: 30,
-  flames_100: 100,
+type PaddleCustomData = {
+  userId?: unknown;
+  item?: unknown;
 };
 
-async function verifyPaddleSignature(
-  rawBody: string,
-  signature: string,
-  secret: string
-): Promise<boolean> {
-  // Parse ts and h1 from the signature header
-  const parts = Object.fromEntries(
-    signature.split(";").map((part) => part.split("=") as [string, string])
-  );
-  const ts = parts["ts"];
-  const h1 = parts["h1"];
-  if (!ts || !h1) return false;
+type PaddleEventData = {
+  id?: unknown;
+  transaction_id?: unknown;
+  action?: unknown;
+  status?: unknown;
+  custom_data?: PaddleCustomData | null;
+};
 
-  // Build signed payload
-  const signedPayload = `${ts}:${rawBody}`;
+type PaddleWebhookEvent = {
+  event_type?: unknown;
+  data?: PaddleEventData | null;
+};
 
-  // Import secret key using Web Crypto API
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"]
-  );
-
-  // Compute HMAC
-  const mac = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    new TextEncoder().encode(signedPayload)
-  );
-
-  // Convert to hex
-  const computedHex = Array.from(new Uint8Array(mac))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-
-  return computedHex === h1;
+function asNonEmptyString(value: unknown): string | null {
+  return typeof value === "string" && value.length > 0 ? value : null;
 }
 
-export async function POST(req: NextRequest) {
+function isFlamePackItem(item: string): boolean {
+  return Object.prototype.hasOwnProperty.call(FLAMES_BY_ITEM, item);
+}
+
+async function recordProcessedTransaction(
+  idempotencyKey: string,
+  eventType: string,
+  userId: string,
+  item: string | null
+): Promise<"recorded" | "duplicate" | "error"> {
+  const { error } = await supabaseServer.from("processed_transactions").insert({
+    transaction_id: idempotencyKey,
+    event_type: eventType,
+    user_id: userId,
+    item,
+  });
+
+  if (!error) return "recorded";
+  if (error.code === "23505") return "duplicate";
+  return "error";
+}
+
+async function handleTransactionCompleted(
+  data: PaddleEventData
+): Promise<NextResponse> {
+  const transactionId = asNonEmptyString(data.id);
+  const userId = asNonEmptyString(data.custom_data?.userId);
+  const item = asNonEmptyString(data.custom_data?.item);
+
+  if (!transactionId || !userId || !item) {
+    return NextResponse.json({ received: true });
+  }
+
+  const recordStatus = await recordProcessedTransaction(
+    `transaction.completed:${transactionId}`,
+    "transaction.completed",
+    userId,
+    item
+  );
+
+  if (recordStatus === "duplicate") {
+    return NextResponse.json({ received: true, duplicate: true });
+  }
+  if (recordStatus === "error") {
+    return jsonError("Failed to record transaction.", 500);
+  }
+
+  if (item === "top_openers") {
+    const { error } = await supabaseServer
+      .from("users")
+      .upsert({ id: userId, is_premium: true }, { onConflict: "id" });
+
+    if (error) {
+      return jsonError("Failed to update user premium status.", 500);
+    }
+  } else if (isFlamePackItem(item)) {
+    const flamesToAdd = FLAMES_BY_ITEM[item]!;
+    const { error } = await supabaseServer.rpc("increment_user_credits", {
+      user_id: userId,
+      amount: flamesToAdd,
+    });
+
+    if (error) {
+      return jsonError("Failed to increment user credits.", 500);
+    }
+  }
+
+  return NextResponse.json({ received: true });
+}
+
+async function resolveRefundTarget(
+  data: PaddleEventData,
+  transactionId: string | null
+): Promise<{ userId: string | null; item: string | null }> {
+  let userId = asNonEmptyString(data.custom_data?.userId);
+  let item = asNonEmptyString(data.custom_data?.item);
+
+  if ((!userId || !item) && transactionId) {
+    const { data: originalTx } = await supabaseServer
+      .from("processed_transactions")
+      .select("user_id, item")
+      .eq("transaction_id", `transaction.completed:${transactionId}`)
+      .maybeSingle();
+
+    const row = originalTx as {
+      user_id?: string | null;
+      item?: string | null;
+    } | null;
+
+    userId = userId ?? asNonEmptyString(row?.user_id);
+    item = item ?? asNonEmptyString(row?.item);
+  }
+
+  return { userId, item };
+}
+
+async function handleTransactionAdjusted(
+  data: PaddleEventData
+): Promise<NextResponse> {
+  if (data.action !== "refund" || data.status !== "approved") {
+    return NextResponse.json({ received: true });
+  }
+
+  const adjustmentId = asNonEmptyString(data.id);
+  const transactionId = asNonEmptyString(data.transaction_id);
+  const idempotencySuffix = adjustmentId || transactionId;
+  if (!idempotencySuffix) {
+    return NextResponse.json({ received: true });
+  }
+
+  const { userId, item } = await resolveRefundTarget(data, transactionId);
+  if (!userId || !item) {
+    return NextResponse.json({ received: true });
+  }
+
+  const recordStatus = await recordProcessedTransaction(
+    `transaction.adjusted:${idempotencySuffix}`,
+    "transaction.adjusted",
+    userId,
+    item
+  );
+
+  if (recordStatus === "duplicate") {
+    return NextResponse.json({ received: true, duplicate: true });
+  }
+  if (recordStatus === "error") {
+    return jsonError("Failed to record refund adjustment.", 500);
+  }
+
+  if (item === "top_openers") {
+    const { error } = await supabaseServer
+      .from("users")
+      .update({ is_premium: false })
+      .eq("id", userId);
+
+    if (error) {
+      return jsonError("Failed to revoke premium status.", 500);
+    }
+  } else if (isFlamePackItem(item)) {
+    const flames = FLAMES_BY_ITEM[item]!;
+    const { error } = await supabaseServer.rpc("adjust_user_credits_floor", {
+      p_user_id: userId,
+      p_delta: -flames,
+    });
+
+    if (error) {
+      return jsonError("Failed to adjust user credits.", 500);
+    }
+  }
+
+  return NextResponse.json({ received: true });
+}
+
+/**
+ * Verifies and processes Paddle billing webhooks idempotently.
+ */
+export async function POST(req: NextRequest): Promise<NextResponse> {
   const signature = req.headers.get("paddle-signature");
   const rawBody = await req.text();
 
   if (!signature) {
-    return NextResponse.json({ error: "Missing signature" }, { status: 400 });
+    return jsonError("Missing signature", 400);
   }
 
-  const isValid = await verifyPaddleSignature(
-    rawBody,
-    signature,
-    process.env.PADDLE_WEBHOOK_SECRET!
-  );
+  const secret = process.env.PADDLE_WEBHOOK_SECRET?.trim();
+  if (!secret) {
+    return jsonError("Paddle webhook secret is not configured.", 500);
+  }
 
+  const isValid = await verifyPaddleSignature(rawBody, signature, secret);
   if (!isValid) {
-    return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
+    return jsonError("Invalid signature", 400);
   }
 
-  const event = JSON.parse(rawBody);
+  let event: PaddleWebhookEvent;
+  try {
+    event = JSON.parse(rawBody) as PaddleWebhookEvent;
+  } catch {
+    return jsonError("Invalid JSON body.", 400);
+  }
+
+  if (typeof event !== "object" || event === null) {
+    return jsonError("Invalid JSON body.", 400);
+  }
+
+  const eventData = event.data;
+  if (!eventData || typeof eventData !== "object") {
+    return NextResponse.json({ received: true });
+  }
 
   if (event.event_type === "transaction.completed") {
-    const customData = event.data?.custom_data as {
-      userId?: string;
-      item?: string;
-    } | null;
+    return handleTransactionCompleted(eventData);
+  }
 
-    const userId = customData?.userId;
-    const item = customData?.item ?? "top_openers";
-
-    if (!userId) {
-      return NextResponse.json({ received: true });
-    }
-
-    if (item === "top_openers") {
-      await supabaseServer
-        .from("users")
-        .upsert({ id: userId, is_premium: true }, { onConflict: "id" });
-    } else {
-      const flamesToAdd = FLAMES_BY_ITEM[item];
-      if (flamesToAdd) {
-        await supabaseServer.rpc("increment_user_credits", {
-          user_id: userId,
-          amount: flamesToAdd,
-        });
-      }
-    }
+  if (event.event_type === "transaction.adjusted") {
+    return handleTransactionAdjusted(eventData);
   }
 
   return NextResponse.json({ received: true });

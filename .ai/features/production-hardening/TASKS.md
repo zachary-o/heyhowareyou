@@ -107,7 +107,7 @@ Task 1 (Vitest, типи, константи, .env.example)
 
 ---
 
-## Task 6: Платіжні API та Вебхуки (`/api/checkout`, `/api/webhook/paddle`, `/api/webhook/clerk`) — TDD
+## Task 6: Платіжні API та Вебхуки (`/api/checkout`, `/api/webhook/paddle`, `/api/webhook/clerk`) — TDD — `[x] Виконано`
 - **Ціль і AC:** Виправити редіректи чекауту, додати idempotency і рефанди в Paddle webhook, підвищити `INITIAL_CREDITS` до `5` у Clerk webhook (AC-8, AC-9).
 - **Файли:**
   - `src/app/api/checkout/route.ts`
@@ -123,7 +123,7 @@ Task 1 (Vitest, типи, константи, .env.example)
 
 ---
 
-## Task 7: Клієнтське стиснення зображень, CSS-токени та оновлення `HomeClient`
+## Task 7: Клієнтське стиснення зображень, CSS-токени та оновлення `HomeClient` — `[x] Виконано`
 - **Ціль і AC:** Забезпечити Mobile-First роботу зі скріншотами (стиснення до `1024px`, мініатюри прев'ю, дисклеймер), передачу контексту в `Improve` з рендером 2–3 варіантів, фікс дублікату `Save → Share` та банер покупки (AC-2, AC-5, AC-6, AC-9).
 - **Файли:**
   - `src/lib/image-compression.ts` (новий)

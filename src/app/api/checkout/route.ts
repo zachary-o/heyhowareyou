@@ -1,54 +1,119 @@
-import { auth } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
+import { FLAMES_BY_ITEM } from "@/consts";
+import { jsonError, parseJsonBody, requireAuth } from "@/lib/api-helpers";
 
-const PRICE_IDS: Record<string, string> = {
-  top_openers: process.env.PADDLE_PRICE_TOP_OPENERS!,
-  flames_10: process.env.PADDLE_PRICE_FLAMES_10!,
-  flames_30: process.env.PADDLE_PRICE_FLAMES_30!,
-  flames_100: process.env.PADDLE_PRICE_FLAMES_100!,
+type CheckoutRequestBody = {
+  item?: unknown;
 };
 
-const isSandbox = process.env.NODE_ENV === "development";
+type PaddleTransactionResponse = {
+  data?: {
+    id?: string;
+  };
+  error?: {
+    detail?: string;
+  };
+};
 
-export async function POST(req: NextRequest) {
-  const { userId } = await auth();
-  if (!userId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+function isValidCheckoutItem(item: unknown): item is string {
+  return (
+    typeof item === "string" &&
+    (item === "top_openers" ||
+      Object.prototype.hasOwnProperty.call(FLAMES_BY_ITEM, item))
+  );
+}
+
+function resolvePaddlePriceId(item: string): string | null {
+  const priceMap: Record<string, string | undefined> = {
+    top_openers: process.env.PADDLE_PRICE_TOP_OPENERS,
+    flames_15: process.env.PADDLE_PRICE_FLAMES_15,
+    flames_35: process.env.PADDLE_PRICE_FLAMES_35,
+    flames_100: process.env.PADDLE_PRICE_FLAMES_100,
+  };
+
+  const priceId = priceMap[item]?.trim();
+  return priceId && priceId.length > 0 ? priceId : null;
+}
+
+function resolveAppUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  return configured && configured.length > 0
+    ? configured.replace(/\/+$/, "")
+    : "http://localhost:3000";
+}
+
+/**
+ * Creates a Paddle checkout transaction for Flame packs or Top Openers access.
+ */
+export async function POST(req: NextRequest): Promise<NextResponse> {
+  const authResult = await requireAuth();
+  if (!authResult.ok) return authResult.response;
+  const userId = authResult.data;
+
+  const parsed = await parseJsonBody(req);
+  if (!parsed.ok) return parsed.response;
+
+  const body = parsed.data as CheckoutRequestBody | null;
+  const item = typeof body === "object" && body !== null ? body.item : undefined;
+  if (!isValidCheckoutItem(item)) {
+    return jsonError("Invalid item.", 400);
   }
 
-  const { item = "top_openers" }: { item?: string } = await req.json();
-  const priceId = PRICE_IDS[item];
+  const priceId = resolvePaddlePriceId(item);
   if (!priceId) {
-    return NextResponse.json({ error: "Invalid item." }, { status: 400 });
+    return jsonError("Checkout price is not configured.", 500);
   }
 
+  const apiKey = process.env.PADDLE_API_KEY?.trim();
+  if (!apiKey) {
+    return jsonError("Paddle API key is not configured.", 500);
+  }
+
+  const appUrl = resolveAppUrl();
+  const redirectUrl =
+    item === "top_openers"
+      ? `${appUrl}/explore?success=true`
+      : `${appUrl}/?purchased=true`;
+
+  const isSandbox = process.env.NODE_ENV === "development";
   const baseUrl = isSandbox
     ? "https://sandbox-api.paddle.com"
     : "https://api.paddle.com";
-
-  const res = await fetch(`${baseUrl}/transactions`, {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${process.env.PADDLE_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      items: [{ price_id: priceId, quantity: 1 }],
-      custom_data: { userId, item },
-      checkout: {
-        url: `${process.env.NEXT_PUBLIC_APP_URL}/explore?success=true`,
-      },
-    }),
-  });
-
-  const data = await res.json();
-  if (!res.ok) {
-    return NextResponse.json({ error: data?.error?.detail ?? "Paddle error." }, { status: 500 });
-  }
-
   const checkoutBase = isSandbox
     ? "https://sandbox-buy.paddle.com"
     : "https://buy.paddle.com";
 
-  return NextResponse.json({ url: `${checkoutBase}/checkout/${data.data.id}` });
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}/transactions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        items: [{ price_id: priceId, quantity: 1 }],
+        custom_data: { userId, item },
+        checkout: { url: redirectUrl },
+      }),
+    });
+  } catch {
+    return jsonError("Failed to connect to Paddle.", 502);
+  }
+
+  let data: PaddleTransactionResponse | null = null;
+  try {
+    data = (await res.json()) as PaddleTransactionResponse;
+  } catch {
+    data = null;
+  }
+
+  const transactionId = data?.data?.id;
+  if (!res.ok || !transactionId) {
+    return jsonError(data?.error?.detail ?? "Paddle error.", 502);
+  }
+
+  return NextResponse.json({
+    url: `${checkoutBase}/checkout/${transactionId}`,
+  });
 }

@@ -1,13 +1,45 @@
-"use client"
+"use client";
 
-import { DatingApp, RatingMode, Result } from "@/types";
+import {
+  ALLOWED_IMAGE_MIMES,
+  DATING_APPS,
+  FULL_CONTEXT_COST,
+  IMPROVE_COST,
+  MAX_OPENER_LENGTH,
+  MAX_SCREENSHOTS,
+  MIN_PUBLIC_SCORE,
+} from "@/consts";
+import { compressImageFiles } from "@/lib/image-compression";
+import type {
+  DatingApp,
+  ImproveResponse,
+  RateResponse,
+  RatingMode,
+  Result,
+  ScreenshotPayload,
+} from "@/types";
 import { getScoreColor } from "@/utils";
 import { SignInButton, useUser } from "@clerk/nextjs";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import BuyFlamesModal from "./BuyFlamesModal";
+import CopyToClipboard from "./CopyToClipboard";
+import { Skeleton } from "./ui/skeleton";
 
-const DATING_APPS: DatingApp[] = ["Tinder", "Hinge", "Bumble", "OkCupid", "Other"];
+type ScreenshotPreview = {
+  url: string;
+  name: string;
+};
+
+async function readJsonSafe<T>(
+  res: Response
+): Promise<Partial<T> & { error?: string }> {
+  try {
+    return (await res.json()) as Partial<T> & { error?: string };
+  } catch {
+    return {};
+  }
+}
 
 export default function HomeClient() {
   const [opener, setOpener] = useState("");
@@ -18,94 +50,224 @@ export default function HomeClient() {
   const [sharing, setSharing] = useState(false);
   const [shared, setShared] = useState(false);
   const [improving, setImproving] = useState(false);
-  const [improved, setImproved] = useState<string | null>(null);
+  const [improvedVariants, setImprovedVariants] = useState<string[] | null>(
+    null
+  );
   const [error, setError] = useState("");
-  const [charCount, setCharCount] = useState(0);
+  const [insufficientCredits, setInsufficientCredits] = useState(false);
 
   // Mode & context
   const [mode, setMode] = useState<RatingMode>("basic");
   const [selectedApp, setSelectedApp] = useState<DatingApp | "">("");
-  const [screenshots, setScreenshots] = useState<File[]>([]);
-  const [screenshotPreviews, setScreenshotPreviews] = useState<string[]>([]);
+  const [compressedScreenshots, setCompressedScreenshots] = useState<
+    ScreenshotPayload[]
+  >([]);
+  const [screenshotPreviews, setScreenshotPreviews] = useState<
+    ScreenshotPreview[]
+  >([]);
+  const [compressing, setCompressing] = useState(false);
 
-  // Credits
+  // Credits & purchase return state
   const [credits, setCredits] = useState<number | null>(null);
   const [buyModalOpen, setBuyModalOpen] = useState(false);
+  const [purchaseBanner, setPurchaseBanner] = useState(false);
+  const [updatingCredits, setUpdatingCredits] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const savedOpenerRef = useRef<string | null>(null);
+  const activePreviewUrlsRef = useRef<string[]>([]);
   const { isSignedIn } = useUser();
 
-  useEffect(() => {
-    if (textareaRef.current) textareaRef.current.focus();
+  const revokeAllPreviewUrls = useCallback(() => {
+    for (const url of activePreviewUrlsRef.current) {
+      URL.revokeObjectURL(url);
+    }
+    activePreviewUrlsRef.current = [];
+  }, []);
+
+  const fetchCredits = useCallback(async (): Promise<number | null> => {
+    try {
+      const res = await fetch("/api/credits");
+      const data = await readJsonSafe<{ credits: number }>(res);
+      const nextCredits = typeof data.credits === "number" ? data.credits : 0;
+      setCredits(nextCredits);
+      return nextCredits;
+    } catch {
+      setCredits(0);
+      return null;
+    }
   }, []);
 
   useEffect(() => {
-    if (isSignedIn) fetchCredits();
-  }, [isSignedIn]);
+    textareaRef.current?.focus();
+  }, []);
 
-  const fetchCredits = async () => {
+  useEffect(() => {
+    return () => {
+      revokeAllPreviewUrls();
+    };
+  }, [revokeAllPreviewUrls]);
+
+  useEffect(() => {
+    if (isSignedIn) {
+      void fetchCredits();
+    }
+  }, [isSignedIn, fetchCredits]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("purchased") === "true") {
+      setPurchaseBanner(true);
+      const url = new URL(window.location.href);
+      url.searchParams.delete("purchased");
+      window.history.replaceState(
+        {},
+        "",
+        `${url.pathname}${url.search}${url.hash}`
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!purchaseBanner || !isSignedIn) return;
+
+    let cancelled = false;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    setUpdatingCredits(true);
+
+    const pollDelaysMs = [0, 1500, 3500];
+    pollDelaysMs.forEach((delay, index) => {
+      const timer = setTimeout(() => {
+        if (cancelled) return;
+        void fetchCredits().finally(() => {
+          if (!cancelled && index === pollDelaysMs.length - 1) {
+            setUpdatingCredits(false);
+          }
+        });
+      }, delay);
+      timers.push(timer);
+    });
+
+    return () => {
+      cancelled = true;
+      for (const timer of timers) {
+        clearTimeout(timer);
+      }
+    };
+  }, [purchaseBanner, isSignedIn, fetchCredits]);
+
+  const handleScreenshots = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (files.length === 0) return;
+
+    const remainingSlots = MAX_SCREENSHOTS - compressedScreenshots.length;
+    if (remainingSlots <= 0) return;
+
+    const filesToProcess = files.slice(0, remainingSlots);
+    setCompressing(true);
+    setError("");
+
     try {
-      const res = await fetch("/api/credits");
-      const data = await res.json();
-      setCredits(data.credits ?? 0);
-    } catch {
-      setCredits(0);
+      const payloads = await compressImageFiles(filesToProcess, remainingSlots);
+      const nextPreviews = filesToProcess.map((file) => {
+        const url = URL.createObjectURL(file);
+        activePreviewUrlsRef.current.push(url);
+        return { url, name: file.name };
+      });
+
+      setCompressedScreenshots((prev) => [...prev, ...payloads]);
+      setScreenshotPreviews((prev) => [...prev, ...nextPreviews]);
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : "Failed to process screenshots."
+      );
+    } finally {
+      setCompressing(false);
     }
   };
 
-  const handleScreenshots = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    if (files.length === 0) return;
-    const combined = [...screenshots, ...files].slice(0, 3);
-    setScreenshots(combined);
-    setScreenshotPreviews(combined.map((f) => f.name));
-    e.target.value = "";
-  };
+  const removeScreenshot = (index: number) => {
+    const target = screenshotPreviews[index];
+    if (target) {
+      URL.revokeObjectURL(target.url);
+      activePreviewUrlsRef.current = activePreviewUrlsRef.current.filter(
+        (url) => url !== target.url
+      );
+    }
 
-  const removeScreenshot = (i: number) => {
-    const next = screenshots.filter((_, idx) => idx !== i);
-    setScreenshots(next);
-    setScreenshotPreviews(next.map((f) => f.name));
+    setCompressedScreenshots((prev) => prev.filter((_, idx) => idx !== index));
+    setScreenshotPreviews((prev) => prev.filter((_, idx) => idx !== index));
   };
-
-  const toBase64 = (file: File): Promise<string> =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve((reader.result as string).split(",")[1]);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
 
   const handleSubmit = async () => {
-    if (!opener.trim()) return;
+    if (!opener.trim() || loading || compressing) return;
+
     setLoading(true);
     setError("");
+    setInsufficientCredits(false);
     setResult(null);
     setSaved(false);
     setShared(false);
-    setImproved(null);
+    setImprovedVariants(null);
     savedOpenerRef.current = null;
 
     try {
-      const body: Record<string, unknown> = { opener, mode };
-      if (mode === "full") {
-        if (selectedApp) body.app = selectedApp;
-        if (screenshots.length > 0) {
-          body.screenshots = await Promise.all(screenshots.map(toBase64));
-        }
-      }
+      const body = {
+        opener,
+        mode,
+        app: selectedApp || undefined,
+        screenshots:
+          mode === "full" && compressedScreenshots.length > 0
+            ? compressedScreenshots
+            : undefined,
+      };
 
       const res = await fetch("/api/rate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      const data = await res.json();
-      if (data.error) throw new Error(data.error);
-      setResult(data);
-      if (mode === "full") fetchCredits();
+
+      const data = await readJsonSafe<RateResponse>(res);
+      if (!res.ok) {
+        if (res.status === 402) {
+          setInsufficientCredits(true);
+          setError(
+            data.error || "Not enough Flames. Buy more Flames to continue."
+          );
+          setBuyModalOpen(true);
+          return;
+        }
+        if (res.status === 429) {
+          setError(
+            data.error ||
+              "Too many requests — try again in a few minutes or sign in."
+          );
+          return;
+        }
+        throw new Error(data.error || "Something went wrong.");
+      }
+
+      if (
+        typeof data.score !== "number" ||
+        typeof data.verdict !== "string" ||
+        typeof data.feedback !== "string"
+      ) {
+        throw new Error("Received an invalid rating response.");
+      }
+
+      setResult({
+        score: data.score,
+        verdict: data.verdict,
+        feedback: data.feedback,
+        ratingToken: data.ratingToken,
+      });
+
+      if (mode === "full") {
+        void fetchCredits();
+      }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
     } finally {
@@ -116,15 +278,27 @@ export default function HomeClient() {
   // Returns the saved opener's id, or null on failure
   const saveOpener = async (): Promise<string | null> => {
     if (!result) return null;
+    if (!result.ratingToken) {
+      setError("Missing rating verification token. Please rate again.");
+      return null;
+    }
+
     try {
       const res = await fetch("/api/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ opener, score: result.score, feedback: result.feedback }),
+        body: JSON.stringify({
+          opener,
+          score: result.score,
+          feedback: result.feedback,
+          ratingToken: result.ratingToken,
+        }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to save.");
-      return data.id as string;
+      const data = await readJsonSafe<{ id: string }>(res);
+      if (!res.ok || !data.id) {
+        throw new Error(data.error || "Failed to save.");
+      }
+      return data.id;
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Failed to save.");
       return null;
@@ -132,32 +306,48 @@ export default function HomeClient() {
   };
 
   const handleSave = async () => {
-    if (!result) return;
+    if (!result || saving || saved) return;
+    if (savedOpenerRef.current) {
+      setSaved(true);
+      return;
+    }
+
     setSaving(true);
+    setError("");
     const id = await saveOpener();
-    if (id) setSaved(true);
+    if (id) {
+      savedOpenerRef.current = id;
+      setSaved(true);
+    }
     setSaving(false);
   };
 
   const handleShare = async () => {
-    if (!result) return;
+    if (!result || sharing || shared) return;
     setSharing(true);
+    setError("");
+
     let openerIdToShare = savedOpenerRef.current;
     if (!openerIdToShare) {
       openerIdToShare = await saveOpener();
       if (openerIdToShare) {
-        setSaved(true);
         savedOpenerRef.current = openerIdToShare;
+        setSaved(true);
       }
     }
-    if (!openerIdToShare) { setSharing(false); return; }
+
+    if (!openerIdToShare) {
+      setSharing(false);
+      return;
+    }
+
     try {
       const res = await fetch("/api/opener", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: openerIdToShare, is_public: true }),
       });
-      const data = await res.json();
+      const data = await readJsonSafe<{ success: boolean }>(res);
       if (!res.ok) throw new Error(data.error || "Failed to share.");
       setShared(true);
     } catch (e: unknown) {
@@ -168,18 +358,52 @@ export default function HomeClient() {
   };
 
   const handleImprove = async () => {
-    if (!result) return;
+    if (!result || improving) return;
     setImproving(true);
+    setError("");
+    setInsufficientCredits(false);
+
     try {
       const res = await fetch("/api/improve", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ opener, feedback: result.feedback }),
+        body: JSON.stringify({
+          opener,
+          feedback: result.feedback,
+          app: mode === "full" && selectedApp ? selectedApp : undefined,
+          screenshots:
+            mode === "full" && compressedScreenshots.length > 0
+              ? compressedScreenshots
+              : undefined,
+        }),
       });
-      const data = await res.json();
-      if (data.error) throw new Error(data.error);
-      setImproved(data.improved);
-      fetchCredits();
+
+      const data = await readJsonSafe<ImproveResponse>(res);
+      if (!res.ok) {
+        if (res.status === 402) {
+          setInsufficientCredits(true);
+          setError(
+            data.error || "Not enough Flames. Buy more Flames to continue."
+          );
+          setBuyModalOpen(true);
+          return;
+        }
+        if (res.status === 429) {
+          setError(
+            data.error ||
+              "Too many requests — try again in a few minutes or sign in."
+          );
+          return;
+        }
+        throw new Error(data.error || "Failed to improve opener.");
+      }
+
+      if (!Array.isArray(data.variants) || data.variants.length === 0) {
+        throw new Error("No improved variants were returned.");
+      }
+
+      setImprovedVariants(data.variants);
+      void fetchCredits();
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Failed to improve opener.");
     } finally {
@@ -188,12 +412,13 @@ export default function HomeClient() {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleSubmit();
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+      void handleSubmit();
+    }
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setOpener(e.target.value);
-    setCharCount(e.target.value.length);
   };
 
   const getScoreLabel = (score: number) => {
@@ -203,51 +428,85 @@ export default function HomeClient() {
   };
 
   const reset = () => {
+    revokeAllPreviewUrls();
+    savedOpenerRef.current = null;
     setResult(null);
     setOpener("");
-    setCharCount(0);
     setSaved(false);
     setShared(false);
-    setImproved(null);
+    setImprovedVariants(null);
+    setError("");
+    setInsufficientCredits(false);
     setMode("basic");
     setSelectedApp("");
-    setScreenshots([]);
+    setCompressedScreenshots([]);
     setScreenshotPreviews([]);
     setTimeout(() => textareaRef.current?.focus(), 100);
   };
 
-  const canSave = result && result.score >= 7;
-  const canShare = result && result.score >= 7;
-  const hasEnoughCreditsForFull = credits === null || credits >= 3;
-  const hasEnoughCreditsForImprove = credits === null || credits >= 2;
+  const canSave = result !== null && result.score >= MIN_PUBLIC_SCORE;
+  const canShare = result !== null && result.score >= MIN_PUBLIC_SCORE;
+  const hasEnoughCreditsForFull =
+    credits === null || credits >= FULL_CONTEXT_COST;
+  const hasEnoughCreditsForImprove =
+    credits === null || credits >= IMPROVE_COST;
 
   return (
     <>
       {/* Header */}
-      <div className="relative z-10 mb-10 text-center">
-        <div className="inline-flex items-center gap-2 mb-4 px-3 py-1 rounded-full border border-white/10 bg-white/5 text-xs text-white/40 tracking-widest uppercase">
+      <div className="relative z-10 mb-8 sm:mb-10 w-full max-w-lg text-center">
+        {purchaseBanner && (
+          <div
+            role="status"
+            className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-green-400/25 bg-green-400/10 px-4 py-3 text-left text-xs sm:text-sm text-white/90 backdrop-blur-xl"
+          >
+            <div>
+              <p className="font-semibold text-green-300">
+                🔥 Purchase confirmed — thank you!
+              </p>
+              {updatingCredits && (
+                <p className="text-xs text-white/60 mt-0.5">
+                  Updating your Flames balance...
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setPurchaseBanner(false)}
+              aria-label="Dismiss purchase confirmation"
+              className="shrink-0 rounded-lg px-2 py-1 text-xs text-white/50 hover:text-white/90 hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
+        <div className="inline-flex items-center gap-2 mb-4 px-3 py-1 rounded-full border border-white/10 bg-white/5 text-[11px] sm:text-xs text-white/50 tracking-wide">
           <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse shrink-0" />
-          AI-powered and trained on battle-tested dating app openers that
-          actually get replies
+          Calibrated on real dating app openers that actually get replies
         </div>
+
         <h1
           className="text-4xl sm:text-5xl font-bold text-white tracking-tight mb-3"
-          style={{ fontFamily: "'Georgia', serif", letterSpacing: "-0.03em" }}
+          style={{ fontFamily: "var(--font-serif)", letterSpacing: "-0.03em" }}
         >
           Rate My Opener
         </h1>
-        <p className="text-white/40 text-sm sm:text-base max-w-xs mx-auto leading-relaxed">
-          Paste your first message. Get brutal, honest feedback in seconds.
+
+        <p className="text-white/50 text-sm sm:text-base max-w-sm mx-auto leading-relaxed">
+          Because &ldquo;Hey, how are you&rdquo; isn&apos;t working — get honest
+          feedback before you hit send.
         </p>
 
         {/* Credits badge */}
         {isSignedIn && credits !== null && (
           <div className="inline-flex items-center gap-2 mt-4 px-4 py-1.5 rounded-full border border-white/10 bg-white/5 text-xs">
             <span aria-hidden="true">🔥</span>
-            <span className="text-white/60 font-medium">{credits} Flames</span>
+            <span className="text-white/70 font-medium">{credits} Flames</span>
             <button
+              type="button"
               className="font-semibold cursor-pointer transition-all duration-200 text-transparent bg-clip-text"
-              style={{ backgroundImage: "linear-gradient(135deg, #ec4899, #8b5cf6)" }}
+              style={{ backgroundImage: "var(--accent-gradient)" }}
               onClick={() => setBuyModalOpen(true)}
             >
               + Buy
@@ -258,67 +517,53 @@ export default function HomeClient() {
 
       {/* Card */}
       <div className="relative z-10 w-full max-w-lg">
-        <div className="rounded-2xl border border-white/10 bg-white/4 backdrop-blur-xl overflow-hidden shadow-2xl shadow-black/50">
+        <div
+          className="rounded-2xl border backdrop-blur-xl overflow-hidden shadow-2xl shadow-black/50"
+          style={{
+            backgroundColor: "var(--bg-glass)",
+            borderColor: "var(--border-glass)",
+          }}
+        >
           {!result ? (
             <>
               {/* Mode toggle */}
               <div className="flex gap-2 p-4 pb-0">
                 <button
+                  type="button"
                   onClick={() => setMode("basic")}
-                  className="flex-1 py-2 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer"
-                  style={{
-                    background:
-                      mode === "basic"
-                        ? "rgba(255,255,255,0.08)"
-                        : "transparent",
-                    color:
-                      mode === "basic"
-                        ? "rgba(255,255,255,0.8)"
-                        : "rgba(255,255,255,0.25)",
-                    border:
-                      mode === "basic"
-                        ? "1px solid rgba(255,255,255,0.12)"
-                        : "1px solid transparent",
-                  }}
+                  className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer border ${
+                    mode === "basic"
+                      ? "bg-white/8 text-white/85 border-white/15"
+                      : "bg-transparent text-white/35 border-transparent hover:text-white/55"
+                  }`}
                 >
                   Basic rating
-                  <span className="ml-1 text-white/30">· Free</span>
+                  <span className="ml-1 text-white/40">· Free</span>
                 </button>
 
                 {isSignedIn ? (
                   <button
+                    type="button"
                     onClick={() => setMode("full")}
-                    className="flex-1 py-2 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer"
-                    style={{
-                      background:
-                        mode === "full"
-                          ? "linear-gradient(135deg, rgba(236,72,153,0.2), rgba(139,92,246,0.2))"
-                          : "transparent",
-                      color:
-                        mode === "full"
-                          ? "rgba(255,255,255,0.85)"
-                          : "rgba(255,255,255,0.25)",
-                      border:
-                        mode === "full"
-                          ? "1px solid rgba(236,72,153,0.3)"
-                          : "1px solid transparent",
-                    }}
+                    className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer border ${
+                      mode === "full"
+                        ? "bg-pink-500/15 text-white/90 border-pink-500/30"
+                        : "bg-transparent text-white/35 border-transparent hover:text-white/55"
+                    }`}
                   >
                     🔥 Full context
-                    <span className="ml-1 text-pink-400/60">· 3 Flames</span>
+                    <span className="ml-1 text-pink-300/75">
+                      · {FULL_CONTEXT_COST} Flames
+                    </span>
                   </button>
                 ) : (
                   <SignInButton mode="modal">
                     <button
-                      className="flex-1 py-2 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer"
-                      style={{
-                        background: "transparent",
-                        color: "rgba(255,255,255,0.25)",
-                        border: "1px solid transparent",
-                      }}
+                      type="button"
+                      className="flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer bg-transparent text-white/35 border border-transparent hover:text-white/55"
                     >
                       🔥 Full context
-                      <span className="ml-1 text-pink-400/40">· Sign in</span>
+                      <span className="ml-1 text-pink-300/50">· Sign in</span>
                     </button>
                   </SignInButton>
                 )}
@@ -329,31 +574,22 @@ export default function HomeClient() {
                 <div className="px-4 pt-3 space-y-3">
                   {/* App selector */}
                   <div>
-                    <p className="text-xs text-white/30 mb-2 uppercase tracking-widest">
+                    <p className="text-xs text-white/40 mb-2 uppercase tracking-widest">
                       Dating app
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {DATING_APPS.map((app) => (
                         <button
                           key={app}
+                          type="button"
                           onClick={() =>
                             setSelectedApp(selectedApp === app ? "" : app)
                           }
-                          className="px-3 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer"
-                          style={{
-                            background:
-                              selectedApp === app
-                                ? "linear-gradient(135deg, rgba(236,72,153,0.25), rgba(139,92,246,0.25))"
-                                : "rgba(255,255,255,0.05)",
-                            color:
-                              selectedApp === app
-                                ? "rgba(255,255,255,0.9)"
-                                : "rgba(255,255,255,0.35)",
-                            border:
-                              selectedApp === app
-                                ? "1px solid rgba(236,72,153,0.35)"
-                                : "1px solid rgba(255,255,255,0.08)",
-                          }}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer border ${
+                            selectedApp === app
+                              ? "bg-pink-500/20 text-white/90 border-pink-500/40"
+                              : "bg-white/5 text-white/45 border-white/10 hover:text-white/70"
+                          }`}
                         >
                           {app}
                         </button>
@@ -363,55 +599,84 @@ export default function HomeClient() {
 
                   {/* Screenshot upload */}
                   <div>
-                    <p className="text-xs text-white/30 mb-2 uppercase tracking-widest">
+                    <p className="text-xs text-white/40 mb-2 uppercase tracking-widest">
                       Profile screenshots{" "}
-                      <span className="text-white/20 normal-case">
-                        (optional, up to 3)
+                      <span className="text-white/30 normal-case">
+                        (optional, up to {MAX_SCREENSHOTS})
                       </span>
                     </p>
                     <input
                       ref={fileInputRef}
                       type="file"
-                      accept="image/png,image/jpeg"
+                      accept={ALLOWED_IMAGE_MIMES.join(",")}
                       multiple
                       className="hidden"
                       onChange={handleScreenshots}
                     />
+
                     {screenshotPreviews.length === 0 ? (
                       <button
+                        type="button"
+                        disabled={compressing}
                         onClick={() => fileInputRef.current?.click()}
-                        className="w-full py-3 rounded-xl text-xs text-white/30 border border-dashed border-white/10 hover:border-white/20 hover:text-white/50 transition-all cursor-pointer"
+                        className="w-full py-3.5 px-3 rounded-xl text-xs text-white/40 border border-dashed border-white/15 hover:border-white/30 hover:text-white/65 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-wait"
                       >
-                        + Upload their profile photos &amp; bio
+                        {compressing
+                          ? "Compressing..."
+                          : "+ Upload their profile photos & bio"}
                       </button>
                     ) : (
-                      <div className="space-y-1.5">
-                        {screenshotPreviews.map((name, i) => (
-                          <div
-                            key={i}
-                            className="flex items-center justify-between px-3 py-2 rounded-lg bg-white/5 border border-white/8"
-                          >
-                            <span className="text-xs text-white/50 truncate max-w-[80%]">
-                              📎 {name}
-                            </span>
-                            <button
-                              onClick={() => removeScreenshot(i)}
-                              className="text-white/20 hover:text-white/50 transition-colors cursor-pointer text-xs ml-2"
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-3 gap-2">
+                          {screenshotPreviews.map((preview, i) => (
+                            <div
+                              key={preview.url}
+                              className="relative aspect-square rounded-xl overflow-hidden border border-white/10 bg-white/5"
                             >
-                              ✕
-                            </button>
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={preview.url}
+                                alt={`Profile screenshot ${i + 1}: ${preview.name}`}
+                                className="w-full h-full object-cover"
+                              />
+                              <button
+                                type="button"
+                                aria-label="Remove screenshot"
+                                onClick={() => removeScreenshot(i)}
+                                className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full flex items-center justify-center text-white/90 text-xs cursor-pointer transition-colors hover:bg-black/90"
+                                style={{ backgroundColor: "var(--bg-canvas)" }}
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+
+                        {compressing && (
+                          <div className="flex items-center gap-2 text-xs text-white/50">
+                            <span className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                            Compressing...
                           </div>
-                        ))}
-                        {screenshotPreviews.length < 3 && (
+                        )}
+
+                        {screenshotPreviews.length < MAX_SCREENSHOTS && (
                           <button
+                            type="button"
+                            disabled={compressing}
                             onClick={() => fileInputRef.current?.click()}
-                            className="text-xs text-white/25 hover:text-white/40 transition-colors cursor-pointer"
+                            className="text-xs text-white/40 hover:text-white/70 transition-colors cursor-pointer disabled:opacity-50"
                           >
-                            + Add more
+                            + Add screenshot ({screenshotPreviews.length}/
+                            {MAX_SCREENSHOTS})
                           </button>
                         )}
                       </div>
                     )}
+
+                    <p className="mt-2 text-[11px] text-white/35 leading-snug">
+                      Screenshots are compressed on your device and never stored
+                      on our servers.
+                    </p>
                   </div>
 
                   <div className="h-px bg-white/5" />
@@ -427,44 +692,42 @@ export default function HomeClient() {
                   onKeyDown={handleKeyDown}
                   placeholder="Type your opener here..."
                   rows={5}
-                  maxLength={500}
-                  className="w-full bg-transparent text-white/90 placeholder-white/20 resize-none p-5 pb-3 text-base sm:text-lg focus:outline-none leading-relaxed"
-                  style={{ fontFamily: "'Georgia', serif" }}
+                  maxLength={MAX_OPENER_LENGTH}
+                  className="w-full bg-transparent text-white/90 placeholder-white/25 resize-none p-4 sm:p-5 pb-3 text-base sm:text-lg focus:outline-none leading-relaxed"
+                  style={{ fontFamily: "var(--font-serif)" }}
                 />
-                <div className="px-5 pb-2 text-right text-xs text-white/20">
-                  {charCount}/500
+                <div className="px-4 sm:px-5 pb-2 text-right text-xs text-white/25">
+                  {opener.length}/{MAX_OPENER_LENGTH}
                 </div>
               </div>
 
-              <div className="h-px bg-white/10 mx-5" />
+              <div className="h-px bg-white/10 mx-4 sm:mx-5" />
 
-              <div className="flex items-center justify-between px-5 py-3">
-                <span className="text-xs text-white/20 hidden sm:block">
+              <div className="flex items-center justify-between px-4 sm:px-5 py-3">
+                <span className="text-xs text-white/25 hidden sm:block">
                   ⌘ + Enter to submit
                 </span>
 
                 {mode === "full" && !hasEnoughCreditsForFull ? (
                   <button
+                    type="button"
                     className="ml-auto flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold cursor-pointer text-white transition-all duration-200"
-                    style={{
-                      background: "linear-gradient(135deg, #ec4899, #8b5cf6)",
-                    }}
+                    style={{ background: "var(--accent-gradient)" }}
                     onClick={() => setBuyModalOpen(true)}
                   >
                     🔥 Buy Flames
                   </button>
                 ) : (
                   <button
+                    type="button"
                     onClick={handleSubmit}
-                    disabled={!opener.trim() || loading}
-                    className="ml-auto flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-                    style={{
-                      background:
-                        opener.trim() && !loading
-                          ? "linear-gradient(135deg, #ec4899, #8b5cf6)"
-                          : "rgba(255,255,255,0.08)",
-                      color: "white",
-                    }}
+                    disabled={!opener.trim() || loading || compressing}
+                    className="ml-auto flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-all duration-200 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed bg-white/10"
+                    style={
+                      opener.trim() && !loading && !compressing
+                        ? { background: "var(--accent-gradient)" }
+                        : undefined
+                    }
                   >
                     {loading ? (
                       <>
@@ -472,7 +735,7 @@ export default function HomeClient() {
                         Analyzing...
                       </>
                     ) : mode === "full" ? (
-                      <>Rate it · 3 🔥</>
+                      <>Rate it · {FULL_CONTEXT_COST} 🔥</>
                     ) : (
                       <>Rate it →</>
                     )}
@@ -481,7 +744,7 @@ export default function HomeClient() {
               </div>
             </>
           ) : (
-            <div className="p-6 sm:p-8">
+            <div className="p-5 sm:p-8">
               {/* Score ring */}
               <div className="flex flex-col items-center mb-6">
                 <div
@@ -490,12 +753,15 @@ export default function HomeClient() {
                     background: `conic-gradient(${getScoreColor(result.score)} ${result.score * 10}%, rgba(255,255,255,0.05) 0%)`,
                   }}
                 >
-                  <div className="absolute inset-2 rounded-full bg-[#0a0a0f] flex flex-col items-center justify-center">
+                  <div
+                    className="absolute inset-2 rounded-full flex flex-col items-center justify-center"
+                    style={{ backgroundColor: "var(--bg-canvas)" }}
+                  >
                     <span
                       className="text-3xl font-bold"
                       style={{
                         color: getScoreColor(result.score),
-                        fontFamily: "'Georgia', serif",
+                        fontFamily: "var(--font-serif)",
                       }}
                     >
                       {result.score}
@@ -507,18 +773,18 @@ export default function HomeClient() {
                   className="text-lg font-semibold tracking-wide"
                   style={{ color: getScoreColor(result.score) }}
                 >
-                  {getScoreLabel(result.score)} Opener
+                  {result.verdict || `${getScoreLabel(result.score)} Opener`}
                 </span>
               </div>
 
               {/* Original opener */}
               <div className="mb-4 px-4 py-3 rounded-xl bg-white/5 border border-white/10">
-                <p className="text-xs text-white/30 mb-1 uppercase tracking-widest">
+                <p className="text-xs text-white/35 mb-1 uppercase tracking-widest">
                   Your opener
                 </p>
                 <p
-                  className="text-white/70 text-sm italic"
-                  style={{ fontFamily: "'Georgia', serif" }}
+                  className="text-white/75 text-sm italic"
+                  style={{ fontFamily: "var(--font-serif)" }}
                 >
                   {opener}
                 </p>
@@ -526,104 +792,122 @@ export default function HomeClient() {
 
               {/* Feedback */}
               <div className="mb-4 px-4 py-3 rounded-xl bg-white/5 border border-white/10">
-                <p className="text-xs text-white/30 mb-1 uppercase tracking-widest">
+                <p className="text-xs text-white/35 mb-1 uppercase tracking-widest">
                   Feedback
                 </p>
-                <p className="text-white/80 text-sm leading-relaxed">
+                <p className="text-white/85 text-sm leading-relaxed">
                   {result.feedback}
                 </p>
               </div>
 
-              {/* Improved opener */}
-              {improved && (
-                <div className="mb-4 px-4 py-3 rounded-xl border border-purple-500/20 bg-purple-500/5">
-                  <p className="text-xs text-purple-400/60 mb-1 uppercase tracking-widest">
-                    ✨ Improved opener
+              {/* Improving skeletons */}
+              {improving && (
+                <div
+                  className="mb-4 space-y-2.5"
+                  aria-label="Generating improved openers"
+                >
+                  {[0, 1, 2].map((item) => (
+                    <div
+                      key={item}
+                      className="px-4 py-3 rounded-xl border border-purple-500/20 bg-purple-500/5 space-y-2"
+                    >
+                      <Skeleton className="h-3 w-20 bg-white/10" />
+                      <Skeleton className="h-4 w-full bg-white/10" />
+                      <Skeleton className="h-4 w-4/5 bg-white/10" />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Improved variants */}
+              {improvedVariants && improvedVariants.length > 0 && (
+                <div className="mb-4 space-y-2.5">
+                  <p className="text-xs text-purple-300/70 uppercase tracking-widest px-1">
+                    ✨ Improved openers
                   </p>
-                  <p
-                    className="text-white/85 text-sm italic leading-relaxed"
-                    style={{ fontFamily: "'Georgia', serif" }}
-                  >
-                    {improved}
-                  </p>
+                  {improvedVariants.map((variant, index) => (
+                    <div
+                      key={`${index}-${variant}`}
+                      className="px-4 py-3 rounded-xl border border-purple-500/25 bg-purple-500/5"
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="text-[11px] font-semibold uppercase tracking-widest text-purple-300/80">
+                          Option {index + 1}
+                        </span>
+                        <CopyToClipboard text={variant} />
+                      </div>
+                      <p
+                        className="text-white/90 text-sm italic leading-relaxed"
+                        style={{ fontFamily: "var(--font-serif)" }}
+                      >
+                        {variant}
+                      </p>
+                    </div>
+                  ))}
                 </div>
               )}
 
               {/* Improve button */}
-                {!improved &&
-                  (isSignedIn ? (
-                    !hasEnoughCreditsForImprove ? (
-                      <button
-                        onClick={() => setBuyModalOpen(true)}
-                        className="w-full mb-2 py-2.5 rounded-xl text-sm font-semibold cursor-pointer flex items-center justify-center gap-2 transition-all duration-200"
-                        style={{
-                          background: "linear-gradient(135deg, #ec4899, #8b5cf6)",
-                          color: "white",
-                        }}
-                      >
-                        🔥 Buy Flames to improve
-                      </button>
-                    ) : (
-                      <button
-                        onClick={handleImprove}
-                        disabled={improving}
-                        className="w-full mb-2 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                        style={{
-                          background: "linear-gradient(135deg, rgba(139,92,246,0.18), rgba(59,130,246,0.12))",
-                          color: "rgba(196,181,253,0.9)",
-                          border: "1px solid rgba(139,92,246,0.25)",
-                        }}
-                      >
-                        {improving ? (
-                          <>
-                            <span className="w-3.5 h-3.5 border-2 border-purple-400/40 border-t-purple-400 rounded-full animate-spin" />
-                            Improving...
-                          </>
-                        ) : (
-                          <>✨ Improve this opener · 2 🔥</>
-                        )}
-                      </button>
-                    )
+              {!improvedVariants &&
+                (isSignedIn ? (
+                  !hasEnoughCreditsForImprove ? (
+                    <button
+                      type="button"
+                      onClick={() => setBuyModalOpen(true)}
+                      className="w-full mb-2 py-2.5 rounded-xl text-sm font-semibold cursor-pointer flex items-center justify-center gap-2 transition-all duration-200 text-white"
+                      style={{ background: "var(--accent-gradient)" }}
+                    >
+                      🔥 Buy Flames to improve
+                    </button>
                   ) : (
-                    <SignInButton mode="modal">
-                      <button
-                        className="w-full mb-2 py-2.5 rounded-xl text-sm font-semibold cursor-pointer flex items-center justify-center gap-2"
-                        style={{
-                          background: "linear-gradient(135deg, rgba(139,92,246,0.18), rgba(59,130,246,0.12))",
-                          color: "rgba(196,181,253,0.9)",
-                          border: "1px solid rgba(139,92,246,0.25)",
-                        }}
-                      >
-                        ✨ Sign in to improve opener · 2 🔥
-                      </button>
-                    </SignInButton>
-                  ))}
+                    <button
+                      type="button"
+                      onClick={handleImprove}
+                      disabled={improving}
+                      className="w-full mb-2 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 border border-purple-500/30 bg-purple-500/15 text-purple-200 hover:bg-purple-500/20"
+                    >
+                      {improving ? (
+                        <>
+                          <span className="w-3.5 h-3.5 border-2 border-purple-300/40 border-t-purple-300 rounded-full animate-spin" />
+                          Improving...
+                        </>
+                      ) : (
+                        <>✨ Improve this opener · {IMPROVE_COST} 🔥</>
+                      )}
+                    </button>
+                  )
+                ) : (
+                  <SignInButton mode="modal">
+                    <button
+                      type="button"
+                      className="w-full mb-2 py-2.5 rounded-xl text-sm font-semibold cursor-pointer flex items-center justify-center gap-2 border border-purple-500/30 bg-purple-500/15 text-purple-200 hover:bg-purple-500/20 transition-all duration-200"
+                    >
+                      ✨ Sign in to improve opener · {IMPROVE_COST} 🔥
+                    </button>
+                  </SignInButton>
+                ))}
 
               {/* Save + Share row */}
               {canSave && (
                 <div className="flex gap-2 mb-2">
                   {isSignedIn ? (
                     <button
+                      type="button"
                       onClick={handleSave}
                       disabled={saving || saved}
-                      className="flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer disabled:opacity-50 hover:bg-white/10"
-                      style={{
-                        background: saved ? "rgba(34,197,94,0.08)" : "rgba(255,255,255,0.06)",
-                        color: saved ? "rgb(134,239,172)" : "rgba(255,255,255,0.55)",
-                        border: saved ? "1px solid rgba(34,197,94,0.2)" : "1px solid rgba(255,255,255,0.1)",
-                      }}
+                      className={`flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer disabled:opacity-60 border ${
+                        saved
+                          ? "bg-green-500/10 text-green-300 border-green-500/25"
+                          : "bg-white/6 text-white/65 border-white/10 hover:bg-white/10"
+                      }`}
                     >
                       {saved ? "✓ Saved" : saving ? "Saving..." : "Save opener"}
                     </button>
                   ) : (
                     <SignInButton mode="modal">
                       <button
-                        className="flex-1 py-2.5 rounded-xl text-sm font-semibold cursor-pointer transition-all duration-200 hover:bg-white/10"
-                        style={{
-                          background: "rgba(255,255,255,0.06)",
-                          color: "rgba(255,255,255,0.55)",
-                          border: "1px solid rgba(255,255,255,0.1)",
-                        }}
+                        type="button"
+                        className="flex-1 py-2.5 rounded-xl text-sm font-semibold cursor-pointer transition-all duration-200 bg-white/6 text-white/65 border border-white/10 hover:bg-white/10"
                       >
                         Sign in to save
                       </button>
@@ -633,20 +917,14 @@ export default function HomeClient() {
                   {canShare &&
                     (isSignedIn ? (
                       <button
+                        type="button"
                         onClick={handleShare}
                         disabled={sharing || shared}
-                        className="flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer disabled:opacity-50"
-                        style={{
-                          background: shared
-                            ? "rgba(236,72,153,0.08)"
-                            : "linear-gradient(135deg, rgba(236,72,153,0.14), rgba(139,92,246,0.14))",
-                          color: shared
-                            ? "rgb(249,168,212)"
-                            : "rgba(255,255,255,0.7)",
-                          border: shared
-                            ? "1px solid rgba(236,72,153,0.25)"
-                            : "1px solid rgba(236,72,153,0.18)",
-                        }}
+                        className={`flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer disabled:opacity-60 border ${
+                          shared
+                            ? "bg-pink-500/10 text-pink-300 border-pink-500/30"
+                            : "bg-pink-500/15 text-white/80 border-pink-500/25 hover:bg-pink-500/20"
+                        }`}
                       >
                         {shared
                           ? "🔥 Shared!"
@@ -657,12 +935,8 @@ export default function HomeClient() {
                     ) : (
                       <SignInButton mode="modal">
                         <button
-                          className="flex-1 py-2.5 rounded-xl text-sm font-semibold cursor-pointer transition-all duration-200 hover:brightness-125"
-                          style={{
-                            background: "linear-gradient(135deg, rgba(236,72,153,0.14), rgba(139,92,246,0.14))",
-                            color: "rgba(255,255,255,0.7)",
-                            border: "1px solid rgba(236,72,153,0.18)",
-                          }}
+                          type="button"
+                          className="flex-1 py-2.5 rounded-xl text-sm font-semibold cursor-pointer transition-all duration-200 bg-pink-500/15 text-white/80 border border-pink-500/25 hover:brightness-125"
                         >
                           Sign in to share
                         </button>
@@ -671,39 +945,54 @@ export default function HomeClient() {
                 </div>
               )}
 
-              {result.score < 7 && (
-                <p className="text-center text-xs text-white/20 mb-3">
-                  Score 7+ to save or share this opener
+              {result.score < MIN_PUBLIC_SCORE && (
+                <p className="text-center text-xs text-white/30 mb-3">
+                  Score {MIN_PUBLIC_SCORE}+ to save or share this opener
                 </p>
               )}
 
               <button
+                type="button"
                 onClick={reset}
-                className="w-full py-3 rounded-xl text-sm font-semibold text-white/60 border border-white/10 hover:bg-white/10 hover:text-white/80 transition-all duration-200 cursor-pointer"
+                className="w-full py-3 rounded-xl text-sm font-semibold text-white/65 border border-white/10 hover:bg-white/10 hover:text-white/85 transition-all duration-200 cursor-pointer"
               >
                 Try another opener
               </button>
-
             </div>
           )}
         </div>
 
         {error && (
-          <p className="mt-3 text-center text-red-400/80 text-sm">{error}</p>
+          <div
+            role="alert"
+            className="mt-3 flex flex-col items-center gap-2 text-center"
+          >
+            <p className="text-red-400/90 text-sm">{error}</p>
+            {insufficientCredits && (
+              <button
+                type="button"
+                onClick={() => setBuyModalOpen(true)}
+                className="px-4 py-1.5 rounded-xl text-xs font-semibold text-white cursor-pointer transition-all duration-200"
+                style={{ background: "var(--accent-gradient)" }}
+              >
+                🔥 Buy Flames
+              </button>
+            )}
+          </div>
         )}
       </div>
 
-      <p className="relative z-10 mt-10 text-white/15 text-xs text-center">
+      <p className="relative z-10 mt-8 sm:mt-10 text-white/20 text-xs text-center">
         Be honest, be interesting, be yourself
       </p>
 
       <Link
         href="/tips"
-        className="absolute bottom-2 text-xs text-white/50 hover:text-white/80 transition-colors text-center"
+        className="mt-4 sm:mt-0 sm:absolute sm:bottom-2 text-xs text-white/50 hover:text-white/80 transition-colors text-center"
       >
-        <span aria-hidden="true">💡</span> Tips & Advice
+        <span aria-hidden="true">💡</span> Tips &amp; Advice
       </Link>
       <BuyFlamesModal open={buyModalOpen} onOpenChange={setBuyModalOpen} />
     </>
-  )
+  );
 }
