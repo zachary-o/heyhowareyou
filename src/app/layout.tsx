@@ -1,6 +1,7 @@
 import { AppSidebar } from "@/components/AppSidebar"
 import Blobs from "@/components/Blobs"
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { SITE_DESCRIPTION, SITE_NAME, getSiteUrl } from "@/lib/site"
 import { cn } from "@/lib/utils"
 import { ClerkProvider } from "@clerk/nextjs"
@@ -50,18 +51,26 @@ export default async function RootLayout({
   return (
     <ClerkProvider>
       <html lang="en" className={cn("font-sans", geist.variable)}>
-        <body>
-          <SidebarProvider defaultOpen={defaultOpen}>
-            <AppSidebar userId={userId} firstName={user?.firstName ?? null} />
-            <main
-              className="relative min-h-screen w-full overflow-hidden flex flex-col items-center justify-center px-4 py-12 md:peer-data-[state=expanded]:[--sidebar-offset:var(--sidebar-width)]"
-              style={{ backgroundColor: "var(--bg-canvas)" }}
+        <body style={{ backgroundColor: "var(--bg-canvas)" }}>
+          <TooltipProvider delayDuration={150}>
+            <SidebarProvider
+              defaultOpen={defaultOpen}
+              style={{ "--sidebar-width-icon": "3.5rem" } as React.CSSProperties}
             >
-              <Blobs />
-              <SidebarTrigger className="z-40 fixed top-4 left-[calc(1rem+var(--sidebar-offset,0px))] cursor-pointer text-white/40 hover:text-white/70 hover:bg-white/5 border border-white/10 rounded-lg transition-[left,color,background-color] duration-200 ease-linear" />
-              {children}
-            </main>
-          </SidebarProvider>
+              <AppSidebar userId={userId} firstName={user?.firstName ?? null} />
+              <main
+                className="relative min-h-screen w-full overflow-hidden flex flex-col items-center justify-center px-4 py-12"
+                style={{ backgroundColor: "var(--bg-canvas)" }}
+              >
+                <Blobs />
+                <SidebarTrigger
+                  aria-label="Open menu"
+                  className="md:hidden fixed top-4 left-4 z-40 size-9 cursor-pointer text-white/50 hover:text-white/85 hover:bg-white/5 border border-white/10 rounded-xl backdrop-blur-md transition-all duration-200"
+                />
+                {children}
+              </main>
+            </SidebarProvider>
+          </TooltipProvider>
         </body>
       </html>
     </ClerkProvider>

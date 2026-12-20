@@ -1,9 +1,9 @@
+import { getSiteUrl } from "@/lib/site";
 import {
   type ParsedRateResult,
   parseImproveResult,
   parseRateResult,
 } from "@/lib/validation";
-import { getSiteUrl } from "@/lib/site";
 import { buildImproveSystemPrompt } from "@/prompts/improve";
 import { buildRateSystemPrompt, readRuntimeEnv } from "@/prompts/rate";
 import type {
@@ -14,15 +14,27 @@ import type {
 } from "@/types";
 
 const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
-const GROQ_MODEL = "llama-3.3-70b-versatile";
+const DEFAULT_GROQ_MODEL = "qwen/qwen3.8-27b";
 
 const OPENROUTER_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
 const DEFAULT_OPENROUTER_MODEL = "google/gemini-2.0-flash-001";
 
+const GEMINI_ENDPOINT_BASE =
+  "https://generativelanguage.googleapis.com/v1beta/models";
+const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+
+export type MultimodalProvider = "openrouter" | "gemini";
+
 export type AiEnv = {
   groqApiKey?: string;
+  groqModel?: string;
   openRouterApiKey?: string;
   openRouterModel?: string;
+  geminiApiKey?: string;
+  geminiModel?: string;
+  multimodalProvider?: MultimodalProvider;
+  aiMock?: string;
+  nodeEnv?: string;
   appUrl?: string;
   systemPrompt?: string;
   improvePrompt?: string;
@@ -55,6 +67,7 @@ type ChatCompletionOptions = {
   systemPrompt: string;
   userText: string;
   screenshots?: ScreenshotPayload[];
+  responseSchema?: Record<string, unknown>;
   env?: AiEnv;
   fetchImpl?: typeof fetch;
 };
@@ -64,6 +77,24 @@ type ChatCompletionPayload = {
   choices?: Array<{
     message?: {
       content?: unknown;
+    };
+  }>;
+};
+
+type GeminiPart =
+  | { text: string }
+  | { inlineData: { mimeType: string; data: string } };
+
+type GeminiResponsePart = {
+  text?: unknown;
+  thought?: unknown;
+};
+
+type GeminiResponsePayload = {
+  error?: unknown;
+  candidates?: Array<{
+    content?: {
+      parts?: GeminiResponsePart[];
     };
   }>;
 };
@@ -114,13 +145,170 @@ function resolveEnvValue(
   return trimmed && trimmed.length > 0 ? trimmed : undefined;
 }
 
+function isAiMockEnabled(env?: AiEnv): boolean {
+  const nodeEnv = resolveEnvValue(env?.nodeEnv, "NODE_ENV");
+  if (nodeEnv === "production") return false;
+
+  const flag = resolveEnvValue(env?.aiMock, "AI_MOCK");
+  return flag?.toLowerCase() === "true";
+}
+
+function resolveMultimodalProvider(env?: AiEnv): MultimodalProvider {
+  const configured = (
+    env?.multimodalProvider ?? readRuntimeEnv("AI_MULTIMODAL_PROVIDER")
+  )
+    ?.trim()
+    .toLowerCase();
+
+  if (configured === "gemini") return "gemini";
+  if (configured === "openrouter") return "openrouter";
+
+  const hasOpenRouter = Boolean(
+    resolveEnvValue(env?.openRouterApiKey, "OPENROUTER_API_KEY")
+  );
+  const hasGemini = Boolean(
+    resolveEnvValue(env?.geminiApiKey, "GEMINI_API_KEY")
+  );
+
+  if (!hasOpenRouter && hasGemini) return "gemini";
+  return "openrouter";
+}
+
+const RATE_RESPONSE_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    score: { type: "INTEGER" },
+    verdict: { type: "STRING" },
+    feedback: { type: "STRING" },
+  },
+  required: ["score", "verdict", "feedback"],
+};
+
+const IMPROVE_RESPONSE_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    variants: {
+      type: "ARRAY",
+      items: { type: "STRING" },
+    },
+  },
+  required: ["variants"],
+};
+
+async function requestGeminiCompletion(
+  options: Omit<ChatCompletionOptions, "useMultimodal">
+): Promise<string> {
+  const {
+    systemPrompt,
+    userText,
+    screenshots,
+    responseSchema,
+    env,
+    fetchImpl,
+  } = options;
+  const doFetch = fetchImpl ?? fetch;
+
+  const apiKey = resolveEnvValue(env?.geminiApiKey, "GEMINI_API_KEY");
+  if (!apiKey) {
+    throw new Error("Missing Gemini API key");
+  }
+
+  const model =
+    resolveEnvValue(env?.geminiModel, "GEMINI_MODEL") ?? DEFAULT_GEMINI_MODEL;
+
+  const parts: GeminiPart[] = [{ text: userText }];
+  if (screenshots && screenshots.length > 0) {
+    for (const shot of screenshots) {
+      parts.push({
+        inlineData: {
+          mimeType: shot.mimeType,
+          data: shot.data,
+        },
+      });
+    }
+  }
+
+  const endpoint = `${GEMINI_ENDPOINT_BASE}/${encodeURIComponent(model)}:generateContent`;
+  const response = await doFetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey,
+    },
+    body: JSON.stringify({
+      systemInstruction: {
+        parts: [{ text: systemPrompt }],
+      },
+      contents: [
+        {
+          role: "user",
+          parts,
+        },
+      ],
+      generationConfig: {
+        responseMimeType: "application/json",
+        ...(responseSchema ? { responseSchema } : {}),
+      },
+    }),
+  });
+
+  const payload: unknown = await response.json().catch(() => null);
+  const providerError = extractErrorMessage(payload);
+
+  if (!response.ok) {
+    const detail = providerError ? `: ${providerError}` : "";
+    throw new Error(`Gemini API error (${response.status})${detail}`);
+  }
+
+  if (providerError) {
+    throw new Error(`Gemini error: ${providerError}`);
+  }
+
+  const typedPayload = isRecord(payload)
+    ? (payload as GeminiResponsePayload)
+    : undefined;
+  const responseParts = typedPayload?.candidates?.[0]?.content?.parts;
+  const textPart = Array.isArray(responseParts)
+    ? responseParts.find(
+        (part) =>
+          part?.thought !== true &&
+          typeof part?.text === "string" &&
+          part.text.trim().length > 0
+      )
+    : undefined;
+
+  if (typeof textPart?.text !== "string") {
+    throw new Error("Gemini response missing candidates content");
+  }
+
+  return textPart.text;
+}
+
 async function requestChatCompletion(
   options: ChatCompletionOptions
 ): Promise<string> {
-  const { useMultimodal, systemPrompt, userText, screenshots, env, fetchImpl } =
-    options;
-  const doFetch = fetchImpl ?? fetch;
+  const {
+    useMultimodal,
+    systemPrompt,
+    userText,
+    screenshots,
+    responseSchema,
+    env,
+    fetchImpl,
+  } = options;
 
+  if (useMultimodal && resolveMultimodalProvider(env) === "gemini") {
+    return requestGeminiCompletion({
+      systemPrompt,
+      userText,
+      screenshots,
+      responseSchema,
+      env,
+      fetchImpl,
+    });
+  }
+
+  const doFetch = fetchImpl ?? fetch;
   const provider = useMultimodal ? "OpenRouter" : "Groq";
   const endpoint = useMultimodal ? OPENROUTER_ENDPOINT : GROQ_ENDPOINT;
   const apiKey = useMultimodal
@@ -134,7 +322,7 @@ async function requestChatCompletion(
   const model = useMultimodal
     ? resolveEnvValue(env?.openRouterModel, "OPENROUTER_MODEL") ??
       DEFAULT_OPENROUTER_MODEL
-    : GROQ_MODEL;
+    : resolveEnvValue(env?.groqModel, "GROQ_MODEL") ?? DEFAULT_GROQ_MODEL;
 
   const headers: Record<string, string> = {
     Authorization: `Bearer ${apiKey}`,
@@ -189,12 +377,48 @@ async function requestChatCompletion(
   return content;
 }
 
+function buildMockRateResult(params: RateOpenerParams): ParsedRateResult {
+  const shotCount = params.screenshots?.length ?? 0;
+  const appLabel = params.app ?? "General";
+  const lower = params.opener.trim().toLowerCase();
+
+  if (lower === "hi" || lower === "hey" || lower.includes("hey, how are you")) {
+    return {
+      score: 2,
+      verdict: "Too Generic",
+      feedback: `[Mock ${params.mode}/${appLabel}, ${shotCount} screenshot(s)] This blends into 100 identical messages. Reference a concrete detail instead.`,
+    };
+  }
+
+  return {
+    score: 8,
+    verdict: "Strong Hook",
+    feedback: `[Mock ${params.mode}/${appLabel}, ${shotCount} screenshot(s)] Specific and easy to reply to — keep the playful curiosity.`,
+  };
+}
+
+function buildMockImproveResult(params: ImproveOpenerParams): ImproveResponse {
+  const shotCount = params.screenshots?.length ?? 0;
+  const appLabel = params.app ?? "General";
+  return {
+    variants: [
+      `[${appLabel}${shotCount > 0 ? ` + ${shotCount} photo(s)` : ""}] Bold take — are you always this adventurous, or just on weekends?`,
+      "Okay, serious question: what's the backstory behind that second photo?",
+      "Quick tie-breaker before I judge: coffee snob or chaos-order iced latte person?",
+    ],
+  };
+}
+
 /**
- * Rates a dating app opener using Groq (basic mode) or OpenRouter multimodal (full mode).
+ * Rates a dating app opener using Groq (basic mode) or OpenRouter/Gemini multimodal (full mode).
  */
 export async function rateOpenerWithAI(
   params: RateOpenerParams
 ): Promise<ParsedRateResult> {
+  if (isAiMockEnabled(params.env)) {
+    return buildMockRateResult(params);
+  }
+
   const { opener, mode, app, screenshots, env, fetchImpl } = params;
   const useMultimodal = mode === "full";
   const hasScreenshots = Boolean(screenshots && screenshots.length > 0);
@@ -210,6 +434,7 @@ export async function rateOpenerWithAI(
     systemPrompt,
     userText: `Rate this dating app opener:\n${opener}`,
     screenshots: useMultimodal ? screenshots : undefined,
+    responseSchema: RATE_RESPONSE_SCHEMA,
     env,
     fetchImpl,
   });
@@ -218,11 +443,15 @@ export async function rateOpenerWithAI(
 }
 
 /**
- * Generates 2-3 improved opener variants using Groq (text-only) or OpenRouter (when screenshots are attached).
+ * Generates 2-3 improved opener variants using Groq (text-only) or OpenRouter/Gemini (when screenshots are attached).
  */
 export async function improveOpenerWithAI(
   params: ImproveOpenerParams
 ): Promise<ImproveResponse> {
+  if (isAiMockEnabled(params.env)) {
+    return buildMockImproveResult(params);
+  }
+
   const { opener, feedback, app, screenshots, env, fetchImpl } = params;
   const hasScreenshots = Boolean(screenshots && screenshots.length > 0);
 
@@ -238,6 +467,7 @@ export async function improveOpenerWithAI(
     systemPrompt,
     userText,
     screenshots: hasScreenshots ? screenshots : undefined,
+    responseSchema: IMPROVE_RESPONSE_SCHEMA,
     env,
     fetchImpl,
   });

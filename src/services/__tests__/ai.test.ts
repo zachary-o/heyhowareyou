@@ -23,7 +23,7 @@ function getRequestJsonBody(fetchMock: ReturnType<typeof vi.fn>): Record<string,
 
 describe("rateOpenerWithAI", () => {
   describe('mode: "basic"', () => {
-    it("calls Groq with llama-3.3-70b-versatile, json_object format, and parses JSON result", async () => {
+    it("calls Groq with default qwen/qwen3.8-27b model, json_object format, and parses JSON result", async () => {
       const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
         createJsonResponse({
           choices: [
@@ -64,7 +64,7 @@ describe("rateOpenerWithAI", () => {
       expect(headers.get("content-type")).toContain("application/json");
 
       const body = getRequestJsonBody(fetchMock);
-      expect(body.model).toBe("llama-3.3-70b-versatile");
+      expect(body.model).toBe("qwen/qwen3.8-27b");
       expect(body.response_format).toEqual({ type: "json_object" });
 
       const messages = body.messages as Array<{ role: string; content: unknown }>;
@@ -319,7 +319,7 @@ describe("improveOpenerWithAI", () => {
     expect(headers.get("authorization")).toBe("Bearer groq-test-key");
 
     const body = getRequestJsonBody(fetchMock);
-    expect(body.model).toBe("llama-3.3-70b-versatile");
+    expect(body.model).toBe("qwen/qwen3.8-27b");
     expect(body.response_format).toEqual({ type: "json_object" });
 
     const messages = body.messages as Array<{ role: string; content: unknown }>;
@@ -457,5 +457,133 @@ describe("improveOpenerWithAI", () => {
         fetchImpl: missingVariantsFetch,
       })
     ).rejects.toThrow(/variant/i);
+  });
+});
+
+describe("Gemini multimodal provider and AI_MOCK", () => {
+  it("uses Gemini generateContent with inlineData screenshots when multimodalProvider is gemini", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      createJsonResponse({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    score: 9,
+                    verdict: "Great Hook",
+                    feedback: "Nice reference to her travel photo.",
+                  }),
+                },
+              ],
+            },
+          },
+        ],
+      })
+    );
+
+    const result = await rateOpenerWithAI({
+      opener: "Is that Kyoto in your third photo?",
+      mode: "full",
+      app: "Hinge",
+      screenshots: [{ data: "IMGDATA", mimeType: "image/png" }],
+      env: {
+        multimodalProvider: "gemini",
+        geminiApiKey: "gemini-test-key",
+        geminiModel: "gemini-2.5-flash",
+      },
+      fetchImpl: fetchMock,
+    });
+
+    expect(result).toEqual({
+      score: 9,
+      verdict: "Great Hook",
+      feedback: "Nice reference to her travel photo.",
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+    );
+    const headers = new Headers(init?.headers);
+    expect(headers.get("x-goog-api-key")).toBe("gemini-test-key");
+
+    const body = getRequestJsonBody(fetchMock);
+    const contents = body.contents as Array<{
+      parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }>;
+    }>;
+    expect(contents[0]?.parts[1]?.inlineData).toEqual({
+      mimeType: "image/png",
+      data: "IMGDATA",
+    });
+  });
+
+  it("uses Gemini for improveOpenerWithAI when screenshots are present and openRouterApiKey is absent", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      createJsonResponse({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    variants: ["Option A?", "Option B?"],
+                  }),
+                },
+              ],
+            },
+          },
+        ],
+      })
+    );
+
+    const result = await improveOpenerWithAI({
+      opener: "Hey",
+      feedback: "Reference the dog photo",
+      screenshots: [{ data: "DOGIMG", mimeType: "image/jpeg" }],
+      env: {
+        geminiApiKey: "gemini-test-key",
+      },
+      fetchImpl: fetchMock,
+    });
+
+    expect(result).toEqual({ variants: ["Option A?", "Option B?"] });
+    const [url] = fetchMock.mock.calls[0]!;
+    expect(String(url)).toContain("generativelanguage.googleapis.com");
+  });
+
+  it("returns mock responses in non-production when AI_MOCK=true without calling fetch, and ignores AI_MOCK in production", async () => {
+    const fetchMock = vi.fn<typeof fetch>();
+
+    const mockRate = await rateOpenerWithAI({
+      opener: "Hey, how are you?",
+      mode: "full",
+      app: "Tinder",
+      screenshots: [{ data: "AAAA", mimeType: "image/jpeg" }],
+      env: { aiMock: "true", nodeEnv: "development" },
+      fetchImpl: fetchMock,
+    });
+    expect(mockRate.score).toBe(2);
+    expect(mockRate.feedback).toContain("1 screenshot(s)");
+
+    const mockImprove = await improveOpenerWithAI({
+      opener: "Hey, how are you?",
+      feedback: "Too generic",
+      app: "Tinder",
+      env: { aiMock: "true", nodeEnv: "test" },
+      fetchImpl: fetchMock,
+    });
+    expect(mockImprove.variants.length).toBe(3);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await expect(
+      rateOpenerWithAI({
+        opener: "Hey",
+        mode: "basic",
+        env: { aiMock: "true", nodeEnv: "production", groqApiKey: "" },
+        fetchImpl: fetchMock,
+      })
+    ).rejects.toThrow(/Missing Groq API key/);
   });
 });

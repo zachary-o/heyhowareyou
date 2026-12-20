@@ -53,7 +53,7 @@ export function resolveBasePrompt(
   if (explicit) return explicit;
 
   const fromEnv = readRuntimeEnv(envKey)?.trim();
-  if (fromEnv) return fromEnv;
+  if (fromEnv) return fromEnv.replace(/\\"/g, '"');
 
   return fallback;
 }
