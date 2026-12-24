@@ -1,0 +1,101 @@
+import {
+  FLAME_PACKS,
+  FULL_CONTEXT_COST,
+  IMPROVE_COST,
+  INITIAL_CREDITS,
+  MAX_SCREENSHOTS,
+  MIN_PUBLIC_SCORE,
+} from "@/consts";
+import { SITE_DESCRIPTION, SITE_NAME, getSiteUrl } from "@/lib/site";
+
+export type FaqItem = {
+  question: string;
+  answer: string;
+};
+
+export const HOME_FAQ_ITEMS: readonly FaqItem[] = [
+  {
+    question: `How does ${SITE_NAME} work?`,
+    answer: `Paste your dating app first message to get an instant, free 1–10 score and honest AI feedback. For deeper advice, switch to Full Context to upload up to ${MAX_SCREENSHOTS} profile screenshots, or generate 2–3 tailored rewrites.`,
+  },
+  {
+    question: "Which dating apps does it support?",
+    answer: `${SITE_NAME} works for Tinder, Hinge, Bumble, OkCupid, and any other dating app. In Full Context mode, the AI adapts its feedback and rewrites to the vibe of the app you choose.`,
+  },
+  {
+    question: `Is ${SITE_NAME} free to use?`,
+    answer: `Yes. Basic text rating is free with no account required. Creating a free account gives you ${INITIAL_CREDITS} bonus Flames to try Full Context screenshot analysis (${FULL_CONTEXT_COST} Flames) and AI Improve rewrites (${IMPROVE_COST} Flames).`,
+  },
+  {
+    question: "Are my profile screenshots stored or shared?",
+    answer:
+      "No. Screenshots are compressed in your browser, used only to generate your rating or rewrites, and are never stored on our servers or shared publicly.",
+  },
+  {
+    question: `What makes a dating opener score ${MIN_PUBLIC_SCORE}/10 or higher?`,
+    answer:
+      'Strong openers feel natural rather than scripted, reference something specific from your match\'s profile, and make it easy and fun to reply — no generic "hey" or overused pickup lines.',
+  },
+];
+
+function parseUsdPrice(price: string): string {
+  return price.replace(/[^0-9.]/g, "");
+}
+
+export function buildHomeJsonLd() {
+  const siteUrl = getSiteUrl();
+
+  const paidOffers = FLAME_PACKS.map((pack) => ({
+    "@type": "Offer",
+    name: pack.label,
+    price: parseUsdPrice(pack.price),
+    priceCurrency: "USD",
+    url: `${siteUrl}/pricing`,
+    availability: "https://schema.org/InStock",
+  }));
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        name: SITE_NAME,
+        url: siteUrl,
+        description: SITE_DESCRIPTION,
+        applicationCategory: "LifestyleApplication",
+        operatingSystem: "Any",
+        browserRequirements: "Requires JavaScript",
+        isAccessibleForFree: true,
+        offers: [
+          {
+            "@type": "Offer",
+            name: "Basic Text Opener Rating",
+            price: "0",
+            priceCurrency: "USD",
+            url: siteUrl,
+            availability: "https://schema.org/InStock",
+          },
+          ...paidOffers,
+        ],
+      },
+      {
+        "@type": "FAQPage",
+        mainEntity: HOME_FAQ_ITEMS.map((item) => ({
+          "@type": "Question",
+          name: item.question,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: item.answer,
+          },
+        })),
+      },
+    ],
+  };
+}
+
+/**
+ * Safely serializes JSON-LD for inline <script type="application/ld+json">.
+ */
+export function serializeJsonLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}

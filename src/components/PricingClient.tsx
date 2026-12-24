@@ -1,68 +1,70 @@
-"use client";
+"use client"
 
-import { FLAME_PACKS, MIN_PUBLIC_SCORE } from "@/consts";
+import { FLAME_PACKS, MIN_PUBLIC_SCORE } from "@/consts"
+import { trackEvent } from "@/lib/analytics"
 import {
   openPaddleCheckout,
   type PaddleCheckoutParams,
-} from "@/lib/paddle-client";
-import { SignInButton, useUser } from "@clerk/nextjs";
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
+} from "@/lib/paddle-client"
+import { SignInButton, useUser } from "@clerk/nextjs"
+import Link from "next/link"
+import { useEffect, useState } from "react"
+import { toast } from "sonner"
 
 async function readJsonSafe<T>(
-  res: Response
+  res: Response,
 ): Promise<Partial<T> & { error?: string }> {
   try {
-    return (await res.json()) as Partial<T> & { error?: string };
+    return (await res.json()) as Partial<T> & { error?: string }
   } catch {
-    return {};
+    return {}
   }
 }
 
 export default function PricingClient() {
-  const { isSignedIn, isLoaded } = useUser();
-  const [loadingItem, setLoadingItem] = useState<string | null>(null);
-  const [isPremium, setIsPremium] = useState(false);
-  const [credits, setCredits] = useState<number | null>(null);
-  const [error, setError] = useState("");
+  const { isSignedIn, isLoaded, user } = useUser()
+  const [loadingItem, setLoadingItem] = useState<string | null>(null)
+  const [isPremium, setIsPremium] = useState(false)
+  const [credits, setCredits] = useState<number | null>(null)
+  const [error, setError] = useState("")
 
   useEffect(() => {
-    if (!isLoaded || !isSignedIn) return;
+    if (!isLoaded || !isSignedIn) return
 
-    let cancelled = false;
+    let cancelled = false
 
     void Promise.all([
       fetch("/api/me").then((r) => readJsonSafe<{ isPremium: boolean }>(r)),
       fetch("/api/credits").then((r) => readJsonSafe<{ credits: number }>(r)),
     ])
       .then(([meData, creditsData]) => {
-        if (cancelled) return;
-        setIsPremium(Boolean(meData.isPremium));
+        if (cancelled) return
+        setIsPremium(Boolean(meData.isPremium))
         setCredits(
-          typeof creditsData.credits === "number" ? creditsData.credits : 0
-        );
+          typeof creditsData.credits === "number" ? creditsData.credits : 0,
+        )
       })
       .catch(() => {
         // Keep defaults if status fetch fails
-      });
+      })
 
     return () => {
-      cancelled = true;
-    };
-  }, [isLoaded, isSignedIn]);
+      cancelled = true
+    }
+  }, [isLoaded, isSignedIn])
 
   const handleCheckout = async (item: string) => {
-    if (!isLoaded || !isSignedIn || loadingItem !== null) return;
+    if (!isLoaded || !isSignedIn || loadingItem !== null) return
 
-    setLoadingItem(item);
-    setError("");
+    setLoadingItem(item)
+    setError("")
     try {
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ item }),
-      });
-      const data = await readJsonSafe<PaddleCheckoutParams>(res);
+      })
+      const data = await readJsonSafe<PaddleCheckoutParams>(res)
       if (
         !res.ok ||
         !data.transactionId ||
@@ -70,28 +72,33 @@ export default function PricingClient() {
         !data.environment
       ) {
         throw new Error(
-          data.error || "Failed to start checkout. Please try again."
-        );
+          data.error || "Failed to start checkout. Please try again.",
+        )
       }
+      trackEvent(
+        "checkout_started",
+        { item, source: "pricing_page" },
+        user?.id,
+      )
       await openPaddleCheckout({
         transactionId: data.transactionId,
         successUrl: data.successUrl,
         environment: data.environment,
-      });
+      })
     } catch (e: unknown) {
       const message =
         e instanceof Error
           ? e.message
-          : "Failed to start checkout. Please try again.";
-      setError(message);
-      toast.error(message);
+          : "Failed to start checkout. Please try again."
+      setError(message)
+      toast.error(message)
     } finally {
-      setLoadingItem(null);
+      setLoadingItem(null)
     }
-  };
+  }
 
   return (
-    <div className="relative z-10 w-full max-w-md pt-16 text-center">
+    <div className="relative z-10 w-full max-w-md pt-4 text-center">
       <h1
         className="text-3xl font-bold text-white mb-3"
         style={{ fontFamily: "var(--font-serif)", letterSpacing: "-0.03em" }}
@@ -147,7 +154,7 @@ export default function PricingClient() {
             >
               {loadingItem === pack.id ? "..." : "Buy"}
             </button>
-          );
+          )
 
           return (
             <div
@@ -196,7 +203,7 @@ export default function PricingClient() {
                 )}
               </div>
             </div>
-          );
+          )
         })}
       </div>
 
@@ -258,7 +265,28 @@ export default function PricingClient() {
         )}
       </div>
 
-      <p className="text-white/20 text-xs">Secure payment via Paddle</p>
+      <p className="text-white/30 text-xs">
+        Secure payment via Paddle · 14-day refund policy
+      </p>
+      <div className="mt-2 flex items-center justify-center gap-3 text-[11px] text-white/35">
+        <Link
+          href="/terms-and-conditions"
+          className="hover:text-white/70 transition-colors"
+        >
+          Terms &amp; Conditions
+        </Link>
+        <span aria-hidden="true">·</span>
+        <Link
+          href="/terms-and-conditions#refunds"
+          className="hover:text-white/70 transition-colors"
+        >
+          Refund Policy
+        </Link>
+        <span aria-hidden="true">·</span>
+        <Link href="/privacy" className="hover:text-white/70 transition-colors">
+          Privacy Policy
+        </Link>
+      </div>
     </div>
-  );
+  )
 }

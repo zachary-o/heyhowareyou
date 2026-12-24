@@ -1,21 +1,30 @@
-import type { Metadata } from "next";
-import Link from "next/link";
-import { MIN_PUBLIC_SCORE } from "@/consts";
-import { SITE_CONTACT_EMAIL, SITE_NAME, getSiteHost } from "@/lib/site";
+import { FLAME_PACKS, MIN_PUBLIC_SCORE } from "@/consts"
+import {
+  SITE_CONTACT_EMAIL,
+  SITE_NAME,
+  buildPublicPageMetadata,
+  getSiteHost,
+} from "@/lib/site"
+import type { Metadata } from "next"
+import Link from "next/link"
 
 export const metadata: Metadata = {
-  title: "Terms & Conditions",
+  ...buildPublicPageMetadata({
+    title: "Terms & Conditions",
+    description: `Terms of use, Flames credits, Top Openers access, and refund policy for ${SITE_NAME}.`,
+    path: "/terms-and-conditions",
+  }),
   robots: {
     index: true,
     follow: true,
   },
-};
+}
 
 export default function TermsPage() {
-  const siteHost = getSiteHost();
+  const siteHost = getSiteHost()
 
   return (
-    <div className="relative z-10 w-full max-w-2xl px-4 py-16">
+    <div className="relative z-10 w-full max-w-2xl p-4">
       <h1
         className="text-3xl font-bold text-white mb-2"
         style={{ fontFamily: "var(--font-serif)", letterSpacing: "-0.03em" }}
@@ -53,19 +62,27 @@ export default function TermsPage() {
           </p>
         </section>
 
-        <section>
+        <section id="refunds" className="scroll-mt-20">
           <h2 className="text-white/80 font-semibold mb-2">
-            3. Payments &amp; Refunds
+            3. Payments &amp; Refund Policy
           </h2>
-          <p>
+          <p className="mb-3">
             Lifetime access to Top Openers (openers rated {MIN_PUBLIC_SCORE}+)
             is available for a one-time payment of $4.99 USD, and Flames
-            (credits) are available as one-time packs, all processed securely
-            via Paddle as our Merchant of Record. Used Flames are
-            non-refundable. Unused Flames packs and Top Openers purchases may be
-            refunded within 14 days of purchase. To request a refund, contact us
-            at{" "}
-            <strong className="text-white/60">{SITE_CONTACT_EMAIL}</strong>.
+            (credits) are available as one-time packs (
+            {FLAME_PACKS.map((p) => `${p.label} for ${p.price}`).join(", ")}{" "}
+            USD). All purchases are processed securely by{" "}
+            <strong className="text-white/70">Paddle</strong> as our Merchant of
+            Record.
+          </p>
+          <p>
+            In accordance with Paddle&apos;s Buyer Terms, you may request a full
+            refund within 14 days of purchase. When a refund is processed, any
+            associated Top Openers access or credited Flames from that
+            transaction are revoked or adjusted accordingly. To request a
+            refund, contact us at{" "}
+            <strong className="text-white/70">{SITE_CONTACT_EMAIL}</strong> or
+            use the link in your Paddle order receipt.
           </p>
         </section>
 
@@ -171,5 +188,5 @@ export default function TermsPage() {
         </section>
       </div>
     </div>
-  );
+  )
 }

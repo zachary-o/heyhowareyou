@@ -9,8 +9,10 @@ import {
   MAX_SCREENSHOTS,
   MIN_PUBLIC_SCORE,
 } from "@/consts";
-import { compressImageFiles } from "@/lib/image-compression";
 import { emitFlamesUpdated } from "@/lib/credits-events";
+import { trackEvent } from "@/lib/analytics";
+import { compressImageFiles } from "@/lib/image-compression";
+import { SITE_NAME } from "@/lib/site";
 import type {
   DatingApp,
   ImproveResponse,
@@ -26,6 +28,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import BuyFlamesModal from "./BuyFlamesModal";
 import CopyToClipboard from "./CopyToClipboard";
+import { DatingAppIcon } from "./DatingAppIcon";
 import { Skeleton } from "./ui/skeleton";
 
 type ScreenshotPreview = {
@@ -79,7 +82,7 @@ export default function HomeClient() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const savedOpenerRef = useRef<string | null>(null);
   const activePreviewUrlsRef = useRef<string[]>([]);
-  const { isSignedIn } = useUser();
+  const { isSignedIn, user } = useUser();
 
   const revokeAllPreviewUrls = useCallback(() => {
     for (const url of activePreviewUrlsRef.current) {
@@ -218,6 +221,17 @@ export default function HomeClient() {
     savedOpenerRef.current = null;
 
     try {
+      trackEvent(
+        "rate_submitted",
+        {
+          mode,
+          app: mode === "full" && selectedApp ? selectedApp : undefined,
+          screenshot_count: mode === "full" ? compressedScreenshots.length : 0,
+          is_signed_in: Boolean(isSignedIn),
+        },
+        user?.id
+      );
+
       const body = {
         opener,
         mode,
@@ -270,6 +284,7 @@ export default function HomeClient() {
         feedback: data.feedback,
         ratingToken: data.ratingToken,
       });
+      trackEvent("rate_completed", { mode, score: data.score }, user?.id);
 
       if (mode === "full") {
         void fetchCredits();
@@ -331,6 +346,7 @@ export default function HomeClient() {
     if (id) {
       savedOpenerRef.current = id;
       setSaved(true);
+      trackEvent("opener_saved", { score: result.score }, user?.id);
     }
     setSaving(false);
   };
@@ -363,6 +379,7 @@ export default function HomeClient() {
       const data = await readJsonSafe<{ success: boolean }>(res);
       if (!res.ok) throw new Error(data.error || "Failed to share.");
       setShared(true);
+      trackEvent("opener_shared", { score: result.score }, user?.id);
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : "Failed to share.";
       setError(message);
@@ -379,6 +396,16 @@ export default function HomeClient() {
     setInsufficientCredits(false);
 
     try {
+      trackEvent(
+        "improve_clicked",
+        {
+          mode,
+          app: mode === "full" && selectedApp ? selectedApp : undefined,
+          screenshot_count: mode === "full" ? compressedScreenshots.length : 0,
+        },
+        user?.id
+      );
+
       const res = await fetch("/api/improve", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -472,7 +499,7 @@ export default function HomeClient() {
     credits === null || credits >= IMPROVE_COST;
 
   return (
-    <>
+    <div className="w-full min-h-[calc(100svh-8rem)] flex flex-col items-center justify-center">
       {/* Header */}
       <div className="relative z-10 mb-8 sm:mb-10 w-full max-w-lg text-center">
         {purchaseBanner && (
@@ -510,7 +537,7 @@ export default function HomeClient() {
           className="text-4xl sm:text-5xl font-bold text-white tracking-tight mb-3"
           style={{ fontFamily: "var(--font-serif)", letterSpacing: "-0.03em" }}
         >
-          Rate My Opener
+          {SITE_NAME}
         </h1>
 
         <p className="text-white/50 text-sm sm:text-base max-w-sm mx-auto leading-relaxed">
@@ -605,12 +632,13 @@ export default function HomeClient() {
                           onClick={() =>
                             setSelectedApp(selectedApp === app ? "" : app)
                           }
-                          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer border ${
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer border ${
                             selectedApp === app
                               ? "bg-pink-500/20 text-white/90 border-pink-500/40"
                               : "bg-white/5 text-white/45 border-white/10 hover:text-white/70"
                           }`}
                         >
+                          <DatingAppIcon app={app} />
                           {app}
                         </button>
                       ))}
@@ -1008,11 +1036,11 @@ export default function HomeClient() {
 
       <Link
         href="/tips"
-        className="mt-4 sm:mt-0 sm:absolute sm:bottom-2 text-xs text-white/50 hover:text-white/80 transition-colors text-center"
+        className="relative z-10 mt-4 text-xs text-white/50 hover:text-white/80 transition-colors text-center"
       >
         <span aria-hidden="true">💡</span> Tips &amp; Advice
       </Link>
       <BuyFlamesModal open={buyModalOpen} onOpenChange={setBuyModalOpen} />
-    </>
+    </div>
   );
 }

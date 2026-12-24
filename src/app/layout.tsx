@@ -1,3 +1,4 @@
+import { AnalyticsPageview } from "@/components/AnalyticsPageview"
 import { AppSidebar } from "@/components/AppSidebar"
 import Blobs from "@/components/Blobs"
 import { MobileHeader } from "@/components/MobileHeader"
@@ -7,7 +8,12 @@ import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { INITIAL_CREDITS } from "@/consts"
 import { ensureUserExists } from "@/lib/api-helpers"
-import { SITE_DESCRIPTION, SITE_NAME, getSiteUrl } from "@/lib/site"
+import {
+  SITE_DESCRIPTION,
+  SITE_HOME_TITLE,
+  SITE_NAME,
+  getSiteUrl,
+} from "@/lib/site"
 import { supabaseServer } from "@/lib/supabase-server"
 import { cn } from "@/lib/utils"
 import { ClerkProvider } from "@clerk/nextjs"
@@ -23,13 +29,13 @@ const siteUrl = getSiteUrl()
 
 export const metadata: Metadata = {
   title: {
-    default: SITE_NAME,
+    default: SITE_HOME_TITLE,
     template: `%s | ${SITE_NAME}`,
   },
   description: SITE_DESCRIPTION,
   metadataBase: new URL(siteUrl),
   openGraph: {
-    title: SITE_NAME,
+    title: SITE_HOME_TITLE,
     description: SITE_DESCRIPTION,
     url: siteUrl,
     siteName: SITE_NAME,
@@ -37,7 +43,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: SITE_NAME,
+    title: SITE_HOME_TITLE,
     description: SITE_DESCRIPTION,
   },
   robots: {
@@ -95,6 +101,7 @@ export default async function RootLayout({
         <body style={{ backgroundColor: "var(--bg-canvas)" }}>
           <Suspense fallback={null}>
             <TopLoadingBar />
+            <AnalyticsPageview />
           </Suspense>
           <Blobs />
           <TooltipProvider delayDuration={150}>

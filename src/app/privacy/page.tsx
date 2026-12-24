@@ -1,19 +1,28 @@
-import type { Metadata } from "next";
-import { SITE_CONTACT_EMAIL, SITE_NAME, getSiteHost } from "@/lib/site";
+import {
+  SITE_CONTACT_EMAIL,
+  SITE_NAME,
+  buildPublicPageMetadata,
+  getSiteHost,
+} from "@/lib/site"
+import type { Metadata } from "next"
 
 export const metadata: Metadata = {
-  title: "Privacy Policy",
+  ...buildPublicPageMetadata({
+    title: "Privacy Policy",
+    description: `How ${SITE_NAME} handles your data, dating opener submissions, profile screenshots, authentication, and payments.`,
+    path: "/privacy",
+  }),
   robots: {
     index: true,
     follow: true,
   },
-};
+}
 
 export default function PrivacyPage() {
-  const siteHost = getSiteHost();
+  const siteHost = getSiteHost()
 
   return (
-    <div className="relative z-10 w-full max-w-2xl px-4 py-16">
+    <div className="relative z-10 w-full max-w-2xl p-4">
       <h1
         className="text-3xl font-bold text-white mb-2"
         style={{ fontFamily: "var(--font-serif)", letterSpacing: "-0.03em" }}
@@ -35,7 +44,9 @@ export default function PrivacyPage() {
         </section>
 
         <section>
-          <h2 className="text-white/80 font-semibold mb-2">2. Data We Collect</h2>
+          <h2 className="text-white/80 font-semibold mb-2">
+            2. Data We Collect
+          </h2>
           <p className="mb-3">We collect the following categories of data:</p>
           <ul className="list-disc list-inside space-y-2">
             <li>
@@ -62,12 +73,12 @@ export default function PrivacyPage() {
               <strong className="text-white/60">Payment information</strong> —
               we do not store your payment details. All transactions are handled
               by Paddle, our Merchant of Record. We only store your purchase
-              status (premium access), transaction reference IDs for idempotency,
-              and credit balance.
+              status (premium access), transaction reference IDs for
+              idempotency, and credit balance.
             </li>
             <li>
-              <strong className="text-white/60">Abuse-prevention data</strong>{" "}
-              — temporary rate-limiting counters (such as IP address for guest
+              <strong className="text-white/60">Abuse-prevention data</strong> —
+              temporary rate-limiting counters (such as IP address for guest
               requests or user ID for signed-in requests) stored briefly in
               Upstash Redis to protect the service from automated abuse.
             </li>
@@ -83,7 +94,9 @@ export default function PrivacyPage() {
             <li>Provide, secure, and operate the service</li>
             <li>Process payments and manage your Flames credit balance</li>
             <li>Display your public openers to other Top Openers members</li>
-            <li>Send transactional emails (e.g. account verification) via Clerk</li>
+            <li>
+              Send transactional emails (e.g. account verification) via Clerk
+            </li>
             <li>Prevent spam, fraud, and rate-limit abuse</li>
             <li>Comply with legal obligations</li>
           </ul>
@@ -153,6 +166,21 @@ export default function PrivacyPage() {
               </a>
             </li>
             <li>
+              <strong className="text-white/60">Google (Gemini API)</strong> —
+              AI inference for full context ratings and multimodal screenshot
+              analysis when enabled. Your opener text and any uploaded
+              screenshots are sent solely for generating your rating or improved
+              variants.{" "}
+              <a
+                href="https://policies.google.com/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-pink-400/60 hover:text-pink-400 transition-colors"
+              >
+                policies.google.com/privacy
+              </a>
+            </li>
+            <li>
               <strong className="text-white/60">OpenRouter</strong> — AI model
               routing for full context ratings and multimodal screenshot
               analysis. Your opener text and any uploaded screenshots are sent
@@ -181,7 +209,8 @@ export default function PrivacyPage() {
             </li>
             <li>
               <strong className="text-white/60">Cloudflare</strong> — edge
-              hosting, routing, and network security.{" "}
+              hosting, routing, privacy-friendly web analytics, and network
+              security.{" "}
               <a
                 href="https://www.cloudflare.com/privacypolicy/"
                 target="_blank"
@@ -191,6 +220,21 @@ export default function PrivacyPage() {
                 cloudflare.com/privacypolicy
               </a>
             </li>
+            <li>
+              <strong className="text-white/60">PostHog</strong> — cookieless
+              product analytics used to understand feature usage and conversion
+              funnels (such as page views, rating mode, and completed
+              purchases). We never send your opener text, AI feedback, or
+              uploaded screenshots to PostHog.{" "}
+              <a
+                href="https://posthog.com/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-pink-400/60 hover:text-pink-400 transition-colors"
+              >
+                posthog.com/privacy
+              </a>
+            </li>
           </ul>
         </section>
 
@@ -198,8 +242,9 @@ export default function PrivacyPage() {
           <h2 className="text-white/80 font-semibold mb-2">5. Cookies</h2>
           <p>
             We use cookies strictly necessary for the operation of the service,
-            including authentication session cookies managed by Clerk and sidebar
-            UI preferences. We do not use third-party advertising cookies.
+            including authentication session cookies managed by Clerk and
+            sidebar UI preferences. We do not use third-party advertising
+            cookies.
           </p>
         </section>
 
@@ -225,8 +270,8 @@ export default function PrivacyPage() {
           </p>
           <ul className="list-disc list-inside space-y-2">
             <li>
-              <strong className="text-white/60">Access</strong> — request a
-              copy of the data we hold about you
+              <strong className="text-white/60">Access</strong> — request a copy
+              of the data we hold about you
             </li>
             <li>
               <strong className="text-white/60">Rectification</strong> — request
@@ -285,5 +330,5 @@ export default function PrivacyPage() {
         </section>
       </div>
     </div>
-  );
+  )
 }

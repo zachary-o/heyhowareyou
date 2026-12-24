@@ -12,6 +12,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { SITE_NAME } from "@/lib/site";
 import { SignInButton, useClerk } from "@clerk/nextjs";
 import {
   Bookmark,
@@ -88,7 +89,7 @@ export function AppSidebar({
                   letterSpacing: "-0.03em",
                 }}
               >
-                Rate My Opener
+                {SITE_NAME}
               </p>
               <div className="mt-1.5 flex items-center gap-1.5">
                 <span className="w-1 h-1 rounded-full bg-green-400 animate-pulse shrink-0" />

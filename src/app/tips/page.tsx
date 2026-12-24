@@ -1,15 +1,17 @@
-import type { Metadata } from "next";
-import Link from "next/link";
+import { buildPublicPageMetadata } from "@/lib/site"
+import type { Metadata } from "next"
+import Link from "next/link"
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPublicPageMetadata({
   title: "Tips & Advice",
   description:
-    "The honest truth about dating apps. How to write openers that actually get replies, and why your profile matters just as much.",
-};
+    "The honest truth about dating apps. How to write Tinder, Hinge, and Bumble openers that actually get replies, and why your profile matters just as much.",
+  path: "/tips",
+})
 
 export default function TipsPage() {
   return (
-    <div className="relative z-10 w-full max-w-2xl px-4 py-16">
+    <div className="relative z-10 w-full max-w-2xl p-4">
       <h1
         className="text-3xl font-bold text-white mb-2"
         style={{ fontFamily: "var(--font-serif)", letterSpacing: "-0.03em" }}
@@ -57,10 +59,10 @@ export default function TipsPage() {
             their time.
           </p>
           <p className="mb-3">
-            Most people send &ldquo;Hey&rdquo; or &ldquo;Hey, how are you?&rdquo;
-            or generic compliments. Those get ignored. A specific, curious,
-            well-crafted message stands out immediately - even on a mediocre
-            profile.
+            Most people send &ldquo;Hey&rdquo; or &ldquo;Hey, how are
+            you?&rdquo; or generic compliments. Those get ignored. A specific,
+            curious, well-crafted message stands out immediately - even on a
+            mediocre profile.
           </p>
           <p>
             A good opener buys you attention. What you do with that attention is
@@ -145,9 +147,9 @@ export default function TipsPage() {
           className="inline-block mt-6 text-md font-extrabold transition-colors px-3 py-2 rounded-lg text-white text-center"
           style={{ background: "var(--accent-gradient)" }}
         >
-          Rate my opener →
+          Check my opener →
         </Link>
       </div>
     </div>
-  );
+  )
 }

@@ -1,8 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
 import { FLAMES_BY_ITEM } from "@/consts";
+import { trackServerEvent } from "@/lib/analytics";
 import { jsonError } from "@/lib/api-helpers";
 import { verifyPaddleSignature } from "@/lib/crypto";
 import { supabaseServer } from "@/lib/supabase-server";
+import { NextRequest, NextResponse } from "next/server";
 
 type PaddleCustomData = {
   userId?: unknown;
@@ -95,6 +96,8 @@ async function handleTransactionCompleted(
     return jsonError("Failed to record transaction.", 500);
   }
 
+  let flamesAdded: number | undefined;
+
   if (item === "top_openers") {
     const { error } = await supabaseServer
       .from("users")
@@ -106,6 +109,7 @@ async function handleTransactionCompleted(
     }
   } else if (isFlamePackItem(item)) {
     const flamesToAdd = FLAMES_BY_ITEM[item]! * resolveItemQuantity(data);
+    flamesAdded = flamesToAdd;
     const { error } = await supabaseServer.rpc("increment_user_credits", {
       user_id: userId,
       amount: flamesToAdd,
@@ -116,6 +120,12 @@ async function handleTransactionCompleted(
       return jsonError("Failed to increment user credits.", 500);
     }
   }
+
+  await trackServerEvent("purchase_completed", userId, {
+    item,
+    transaction_id: transactionId,
+    flames: flamesAdded,
+  });
 
   return NextResponse.json({ received: true });
 }

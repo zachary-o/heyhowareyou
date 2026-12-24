@@ -7,6 +7,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FLAME_PACKS } from "@/consts";
+import { trackEvent } from "@/lib/analytics";
 import {
   openPaddleCheckout,
   type PaddleCheckoutParams,
@@ -22,7 +23,7 @@ export default function BuyFlamesModal({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { isSignedIn, isLoaded } = useUser();
+  const { isSignedIn, isLoaded, user } = useUser();
   const [loadingItem, setLoadingItem] = useState<string | null>(null);
   const [error, setError] = useState("");
 
@@ -63,6 +64,11 @@ export default function BuyFlamesModal({
         );
       }
 
+      trackEvent(
+        "checkout_started",
+        { item, source: "buy_flames_modal" },
+        user?.id
+      );
       onOpenChange(false);
       await openPaddleCheckout({
         transactionId: data.transactionId,
