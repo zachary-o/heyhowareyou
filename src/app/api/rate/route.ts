@@ -20,6 +20,7 @@ export async function POST(req: NextRequest) {
 
   const { opener, mode, app, screenshots } = parsed.data;
   const { userId } = await auth();
+  
 
   if (mode === "full" && !userId) {
     return jsonError("Sign in to use full context.", 401);
