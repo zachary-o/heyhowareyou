@@ -257,7 +257,11 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return handleTransactionCompleted(eventData);
   }
 
-  if (event.event_type === "transaction.adjusted") {
+  if (
+    event.event_type === "adjustment.created" ||
+    event.event_type === "adjustment.updated" ||
+    event.event_type === "transaction.adjusted"
+  ) {
     return handleTransactionAdjusted(eventData);
   }
 

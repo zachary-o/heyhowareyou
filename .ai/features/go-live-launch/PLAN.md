@@ -77,7 +77,7 @@
 - [x] **4.1. Покупка домену (Cloudflare Registrar)** + прив'язка Custom Domain `checkmyopener.com` у Worker `ratemyopener` (Production) + увімкнення **Cloudflare Web Analytics**.
 - [x] **4.2. Налаштування корпоративної пошти** `support@checkmyopener.com` через безкоштовний Cloudflare Email Routing (протестовано `Forwarded`) + оновлено `SITE_CONTACT_EMAIL` у `src/lib/site.ts`.
 - [x] **4.3. Оновлення `NEXT_PUBLIC_APP_URL` + PostHog env:** у Cloudflare Build variables та Runtime Production задано `NEXT_PUBLIC_APP_URL=https://checkmyopener.com`, створено проєкт у PostHog і додано `NEXT_PUBLIC_POSTHOG_KEY` + `NEXT_PUBLIC_POSTHOG_HOST`, виконано деплой.
-- [ ] **4.4. Clerk Production instance:** перемикання на `pk_live_*` / `sk_live_*` + налаштування Live Webhook `https://<domain>/api/webhook/clerk`.
+- [x] **4.4. Clerk Production instance:** створено production instance (`checkmyopener.com`), налаштовано DNS/SSL, вимкнено Facebook, підключено Google OAuth, налаштовано Live Webhook `https://checkmyopener.com/api/webhook/clerk` (`user.created`), оновлено `pk_live_*` / `sk_live_*` / `whsec_*` у Cloudflare і перевірено вхід нового користувача (+5 Flames).
 - [ ] **4.5. Paddle Live:**
   - Перейменувати бренд/продукти з `heyhowareyou` на фінальну назву.
   - Пройти **Website Approval** для нового домену + налаштувати **Default payment link**.

@@ -697,6 +697,45 @@ describe("POST /api/webhook/paddle", () => {
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
+  it.each(["adjustment.created", "adjustment.updated"] as const)(
+    "handles approved refund %s event by adjusting user credits via adjust_user_credits_floor",
+    async (eventType) => {
+      const adjustmentId = `adj_${eventType.replace(".", "_")}`;
+      const userId = "user_adj_refund";
+      const rawBody = JSON.stringify({
+        event_type: eventType,
+        data: {
+          id: adjustmentId,
+          transaction_id: "txn_adj_orig",
+          action: "refund",
+          status: "approved",
+          custom_data: { userId, item: "flames_35" },
+        },
+      });
+      const signature = await signPaddleWebhook(
+        rawBody,
+        TEST_ENV.PADDLE_WEBHOOK_SECRET
+      );
+
+      const req = makeRequest("http://localhost/api/webhook/paddle", rawBody, {
+        "paddle-signature": signature,
+      });
+      const res = await paddleWebhookPost(req);
+      const body = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(body).toEqual({ received: true });
+      expect(recorder.processedInsertCalls).toHaveLength(1);
+      expect(recorder.processedInsertCalls[0]!.values).toMatchObject({
+        transaction_id: `transaction.adjusted:${adjustmentId}`,
+      });
+      expect(mocks.rpc).toHaveBeenCalledWith("adjust_user_credits_floor", {
+        p_user_id: userId,
+        p_delta: -35,
+      });
+    }
+  );
+
   it.each([
     { action: "refund", status: "pending_approval" },
     { action: "refund", status: "rejected" },
