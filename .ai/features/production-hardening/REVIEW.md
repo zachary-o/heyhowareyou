@@ -1,20 +1,19 @@
 # Code Review & Verification Report: `production-hardening`
 
 > **Роль:** Principal Security & Software Architect (Devil's Advocate)  
-> **Статус перевірки:** Завершено  
-> **Підсумок:** Фіча `production-hardening` суттєво підвищує безпеку, надійність та готовність **Rate My Opener** до запуску на Cloudflare Workers. Усі 11 критеріїв приймання (`AC-1` .. `AC-11`) виконані, тести (`171/171`), ESLint та TypeScript проходять з кодом виходу `0`. Усі технічні попередження (WARN) із первинного рев'ю вже закриті в коді, основний потік перевірений у браузері, а фінальні перевірки (`/explore`, Paddle Sandbox/Live та деплой на Cloudflare) перенесені в наступну сесію.
+> **Статус перевірки:** Завершено та верифіковано на Cloudflare Workers (`https://ratemyopener.zakhar-osetskyi.workers.dev/`)  
+> **Підсумок:** Фіча `production-hardening` повністю завершена та перевірена вживу на Cloudflare Workers. Усі 11 критеріїв приймання (`AC-1` .. `AC-11`) і всі пункти чеклисту Секції 6 виконані, тести (`202/202`), ESLint та TypeScript проходять з кодом виходу `0`. Додатково під час фінальної верифікації виправлено Paddle v2 Overlay Checkout, гонку редіректу `/explore?success=true` (`ExploreUnlockPending`), витік сирих `502`, додано глобальні toast-нотифікації `sonner` та lazy-ініціалізацію користувачів (`ensureUserExists`).
 
 ---
 
 ## 1. Результати автоматичних перевірок (Live Verification)
 
-Виконано без модифікації коду або тестів:
-
 | Перевірка | Команда | Результат |
 | :--- | :--- | :--- |
-| Unit / Route тести | `npm test` (`vitest run`) | **PASS** — 8 тестових файлів, **171 / 171** тестів пройдено |
+| Unit / Route тести | `npm test` (`vitest run`) | **PASS** — 9 тестових файлів, **202 / 202** тестів пройдено |
 | ESLint | `npm run lint` (`eslint`) | **PASS** — 0 помилок, 0 попереджень |
 | TypeScript check | `npx tsc --noEmit` | **PASS** — 0 помилок типізації |
+| Cloudflare Workers Build | `npm run preview` + live deploy | **PASS** — `.open-next/worker.js` + живий сайт і вебхуки на `*.workers.dev` |
 
 > **Застереження щодо покриття тестів:** Усі 168 тестів — unit та mocked route handler тести (Supabase, Upstash Redis, Clerk `auth()` та `fetch` замокані). Інтеграційні тести проти живої БД Postgres/Supabase (RPC-функції та RLS) і UI/E2E тести React-компонентів наразі відсутні та потребують перевірки за чеклистом нижче.
 
@@ -105,7 +104,7 @@
 
 ### A. База даних та Cloudflare середовище
 - [x] Виконати `supabase/migrations/0001_initial_schema.sql` на БД Supabase (`npm run db:push` виконано) і перевірити наявність таблиць (`users`, `openers`, `saved_openers`, `processed_transactions`), RLS та 5 RPC-функцій.
-- [ ] Заповнити всі змінні з `.env.example` у Cloudflare Workers Secrets/Vars (особливо `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `RATING_SIGNING_SECRET`, `NEXT_PUBLIC_APP_URL`, `GROQ_MODEL`, `AI_MULTIMODAL_PROVIDER`, `GEMINI_API_KEY` / `OPENROUTER_MODEL`, Live/Sandbox ключі Paddle і Price IDs для `flames_15`, `flames_35`, `flames_100`, `top_openers`).
+- [x] Заповнити всі змінні з `.env.example` у Cloudflare Workers Secrets/Vars (усі 23 Production Runtime змінні/секрети та Build змінні додано, `wrangler.toml` оновлено з `keep_vars = true`, `nodejs_compat_populate_process_env` і `[observability.logs]`, задеплоєно на `https://ratemyopener.zakhar-osetskyi.workers.dev/`).
 - [x] Перевірити збірку під Cloudflare: `npm run preview` (збірка `.open-next/worker.js` успішна, `http://localhost:8787/` відкривається без помилок; додано `open-next.config.ts`, оновлено `.gitignore` та `eslint.config.mjs`).
 
 ### B. Основний флоу в браузері (Desktop + Mobile viewport)
@@ -132,3 +131,13 @@
   - Відсутній/невалідний підпис та replay `>300s` → `400`.
   - Повторний `transaction.completed` → `200 { received: true, duplicate: true }`, баланс/`is_premium` не дублюються.
   - `transaction.adjusted` (`pending_approval` ігнорується; `action: "refund"`, `status: "approved"`) → `is_premium` стає `false` або списуються Flames із floor `0` (не нижче нуля), дублікат рефанда → `duplicate: true`.
+- [x] **Жива перевірка на Cloudflare Workers (`https://ratemyopener.zakhar-osetskyi.workers.dev/`):** реальні вебхуки Paddle Sandbox (`15 Flames` 0→15 за 2с, `Top Openers` авто-розблокування за 2с), Clerk (`user.created` → `200 OK`, `5 Flames`), `basic` rating та `full` context зі скріншотами в інкогніто.
+
+---
+
+## 7. Go-Live Checklist (коли купиш власний домен і переходиш на Live)
+- [ ] Прив'язати Custom Domain у Cloudflare Workers (`Settings → Domains & Routes`).
+- [ ] Оновити `NEXT_PUBLIC_APP_URL` на новий домен у **Build variables** та **Runtime Production**.
+- [ ] Перемкнути Clerk на **Production instance** (нові `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `CLERK_WEBHOOK_SECRET` і webhook URL `https://<domain>/api/webhook/clerk`).
+- [ ] Перемкнути Paddle на **Live**: `PADDLE_ENV=production`, Live ключі/Price IDs (`Quantity: min 1, max 1` на всіх 4 цінах), схвалення домену + Default payment link + Live webhook URL `https://<domain>/api/webhook/paddle`.
+- [ ] Зробити ребілд/деплой і прогнати 1 smoke-тест на власному домені.

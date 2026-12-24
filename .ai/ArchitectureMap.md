@@ -1,11 +1,11 @@
 # Architecture Map (Rate My Opener / `heyhowareyou`)
 
-> Статус: Актуальна архітектура (оновлено після завершення `production-hardening` та `saved-management`).
+> Статус: Актуальна архітектура (оновлено після завершення `production-hardening`, `saved-management` та першого деплою на Cloudflare Workers).
 
 ## 1. Загальний огляд та стек
 - **Фреймворк:** Next.js `16.2.1` (App Router, React `19.2.3`, TypeScript `5` у `strict` режимі).
-- **Стилізація та UI:** Tailwind CSS v4 (`@tailwindcss/postcss`), `shadcn` (`radix-nova` стиль), `lucide-react`, `tw-animate-css`, семантичні CSS-токени в `src/app/globals.css`.
-- **Автентифікація:** Clerk (`@clerk/nextjs` `^7.0.1`) — middleware (`src/middleware.ts`), `ClerkProvider`, `auth()` / `currentUser()` на сервері, `useUser()` / `useClerk()` / `<SignInButton>` на клієнті, синхронізація нових користувачів через Svix webhook (`/api/webhook/clerk`, стартовий баланс `5 Flames`).
+- **Стилізація та UI:** Tailwind CSS v4 (`@tailwindcss/postcss`), `shadcn` (`radix-nova` стиль), `sonner` (`Toaster`), `lucide-react`, `tw-animate-css`, семантичні CSS-токени в `src/app/globals.css`.
+- **Автентифікація:** Clerk (`@clerk/nextjs` `^7.0.1`) — middleware (`src/middleware.ts`), `ClerkProvider`, `auth()` / `currentUser()` на сервері, `useUser()` / `useClerk()` / `<SignInButton>` на клієнті, синхронізація нових користувачів через Svix webhook (`/api/webhook/clerk`, стартовий баланс `5 Flames`) + ідемпотентна lazy-страховка `ensureUserExists` (`GET /api/credits`, `RootLayout`, `deductUserCredits`).
 - **База даних:** Supabase (`@supabase/supabase-js` `^2.98.0`) + Supabase CLI (`supabase/`):
   - `src/lib/supabase-server.ts` — серверний клієнт через `SUPABASE_SERVICE_ROLE_KEY` (обходить RLS).
   - `supabase/migrations/0001_initial_schema.sql` — ідемпотентна SQL-міграція таблиць, RLS та атомарних RPC.
@@ -14,8 +14,8 @@
   - **Groq API** (`process.env.GROQ_MODEL`, напр. `qwen/qwen3.8-27b`) — для `basic` оцінки (`/api/rate`) та текстового переписування (`/api/improve`).
   - **Google Gemini API** (`gemini-2.5-flash` через `GEMINI_API_KEY` + `AI_MULTIMODAL_PROVIDER=gemini` зі строгою `responseSchema`) або **OpenRouter API** (`process.env.OPENROUTER_MODEL`) — мультимодальний аналіз (`text` + до 3 стиснених зображень) для `full` оцінки та контекстного `improve`.
   - **Dev Mock (`AI_MOCK=true`)** — режим розробки без реальних викликів AI API.
-- **Платежі:** Paddle Billing API (`/transactions`, вебхуки `transaction.completed` і `transaction.adjusted` з constant-time HMAC SHA-256, timestamp replay check та idempotency через `processed_transactions`).
-- **Деплой:** Cloudflare Workers через `@opennextjs/cloudflare` та `wrangler.toml` (`ratemyopener`, `nodejs_compat`).
+- **Платежі:** Paddle Billing v2 API (`/transactions` + Paddle.js v2 Overlay через `src/lib/paddle-client.ts`, вебхуки `transaction.completed` із підтримкою `quantity` та `transaction.adjusted` із constant-time HMAC SHA-256, timestamp replay check та idempotency через `processed_transactions`).
+- **Деплой:** Cloudflare Workers через `@opennextjs/cloudflare`, `open-next.config.ts` та `wrangler.toml` (`ratemyopener`, `compatibility_date = "2025-05-05"`, `nodejs_compat`, `nodejs_compat_populate_process_env`, `global_fetch_strictly_public`, `keep_vars = true`, `[observability.logs]`).
 - **Тестування:** Vitest (`npm test` / `vitest.config.mts`).
 
 ---
@@ -31,7 +31,7 @@ supabase/
 src/
 ├── middleware.ts                 # Clerk middleware для App Router та /api
 ├── app/
-│   ├── layout.tsx                # RootLayout (ClerkProvider, TooltipProvider, SidebarProvider, MobileHeader, Blobs, SITE metadata)
+│   ├── layout.tsx                # RootLayout (ClerkProvider, TooltipProvider, SidebarProvider, MobileHeader, Blobs, Toaster, SITE metadata)
 │   ├── globals.css               # Tailwind v4 + семантичні токени дизайну
 │   ├── page.tsx                  # Головна (рендерить HomeClient)
 │   ├── explore/page.tsx          # Top Openers (auth + is_premium, score >= 7, пагінація)
