@@ -23,6 +23,7 @@ import { getScoreColor } from "@/utils";
 import { SignInButton, useUser } from "@clerk/nextjs";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import BuyFlamesModal from "./BuyFlamesModal";
 import CopyToClipboard from "./CopyToClipboard";
 import { Skeleton } from "./ui/skeleton";
@@ -182,9 +183,10 @@ export default function HomeClient() {
       setCompressedScreenshots((prev) => [...prev, ...payloads]);
       setScreenshotPreviews((prev) => [...prev, ...nextPreviews]);
     } catch (err: unknown) {
-      setError(
-        err instanceof Error ? err.message : "Failed to process screenshots."
-      );
+      const message =
+        err instanceof Error ? err.message : "Failed to process screenshots.";
+      setError(message);
+      toast.error(message);
     } finally {
       setCompressing(false);
     }
@@ -235,18 +237,20 @@ export default function HomeClient() {
       const data = await readJsonSafe<RateResponse>(res);
       if (!res.ok) {
         if (res.status === 402) {
+          const message =
+            data.error || "Not enough Flames. Buy more Flames to continue.";
           setInsufficientCredits(true);
-          setError(
-            data.error || "Not enough Flames. Buy more Flames to continue."
-          );
+          setError(message);
+          toast.error(message);
           setBuyModalOpen(true);
           return;
         }
         if (res.status === 429) {
-          setError(
+          const message =
             data.error ||
-              "Too many requests — try again in a few minutes or sign in."
-          );
+            "Too many requests — try again in a few minutes or sign in.";
+          setError(message);
+          toast.error(message);
           return;
         }
         throw new Error(data.error || "Something went wrong.");
@@ -271,7 +275,10 @@ export default function HomeClient() {
         void fetchCredits();
       }
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Something went wrong.");
+      const message =
+        e instanceof Error ? e.message : "Something went wrong.";
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -281,7 +288,9 @@ export default function HomeClient() {
   const saveOpener = async (): Promise<string | null> => {
     if (!result) return null;
     if (!result.ratingToken) {
-      setError("Missing rating verification token. Please rate again.");
+      const message = "Missing rating verification token. Please rate again.";
+      setError(message);
+      toast.error(message);
       return null;
     }
 
@@ -302,7 +311,9 @@ export default function HomeClient() {
       }
       return data.id;
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Failed to save.");
+      const message = e instanceof Error ? e.message : "Failed to save.";
+      setError(message);
+      toast.error(message);
       return null;
     }
   };
@@ -353,7 +364,9 @@ export default function HomeClient() {
       if (!res.ok) throw new Error(data.error || "Failed to share.");
       setShared(true);
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Failed to share.");
+      const message = e instanceof Error ? e.message : "Failed to share.";
+      setError(message);
+      toast.error(message);
     } finally {
       setSharing(false);
     }
@@ -383,18 +396,20 @@ export default function HomeClient() {
       const data = await readJsonSafe<ImproveResponse>(res);
       if (!res.ok) {
         if (res.status === 402) {
+          const message =
+            data.error || "Not enough Flames. Buy more Flames to continue.";
           setInsufficientCredits(true);
-          setError(
-            data.error || "Not enough Flames. Buy more Flames to continue."
-          );
+          setError(message);
+          toast.error(message);
           setBuyModalOpen(true);
           return;
         }
         if (res.status === 429) {
-          setError(
+          const message =
             data.error ||
-              "Too many requests — try again in a few minutes or sign in."
-          );
+            "Too many requests — try again in a few minutes or sign in.";
+          setError(message);
+          toast.error(message);
           return;
         }
         throw new Error(data.error || "Failed to improve opener.");
@@ -407,7 +422,10 @@ export default function HomeClient() {
       setImprovedVariants(data.variants);
       void fetchCredits();
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Failed to improve opener.");
+      const message =
+        e instanceof Error ? e.message : "Failed to improve opener.";
+      setError(message);
+      toast.error(message);
     } finally {
       setImproving(false);
     }

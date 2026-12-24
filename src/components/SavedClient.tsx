@@ -17,6 +17,7 @@ import { AlertCircle, ChevronDown, Info, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
 
 type PendingModalAction =
   | { kind: "delete_opener"; opener: OpenerType }
@@ -181,11 +182,12 @@ export default function SavedClient({ data }: { data: SavedPageData }) {
         router.refresh();
       });
     } catch (e: unknown) {
-      setActionError(
+      const message =
         e instanceof Error
           ? e.message
-          : "Something went wrong. Please try again."
-      );
+          : "Something went wrong. Please try again.";
+      setActionError(message);
+      toast.error(message);
     } finally {
       setIsSubmitting(false);
     }

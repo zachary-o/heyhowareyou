@@ -7,8 +7,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FLAME_PACKS } from "@/consts";
+import {
+  openPaddleCheckout,
+  type PaddleCheckoutParams,
+} from "@/lib/paddle-client";
 import { SignInButton, useUser } from "@clerk/nextjs";
 import { useState } from "react";
+import { toast } from "sonner";
 
 export default function BuyFlamesModal({
   open,
@@ -38,26 +43,39 @@ export default function BuyFlamesModal({
         body: JSON.stringify({ item }),
       });
 
-      let data: { url?: string; error?: string } = {};
+      let data: Partial<PaddleCheckoutParams> & { error?: string } = {};
       try {
-        data = (await res.json()) as { url?: string; error?: string };
+        data = (await res.json()) as Partial<PaddleCheckoutParams> & {
+          error?: string;
+        };
       } catch {
         data = {};
       }
 
-      if (!res.ok || !data.url) {
+      if (
+        !res.ok ||
+        !data.transactionId ||
+        !data.successUrl ||
+        !data.environment
+      ) {
         throw new Error(
           data.error || "Failed to start checkout. Please try again."
         );
       }
 
-      window.location.assign(data.url);
+      onOpenChange(false);
+      await openPaddleCheckout({
+        transactionId: data.transactionId,
+        successUrl: data.successUrl,
+        environment: data.environment,
+      });
     } catch (e: unknown) {
-      setError(
+      const message =
         e instanceof Error
           ? e.message
-          : "Failed to start checkout. Please try again."
-      );
+          : "Failed to start checkout. Please try again.";
+      setError(message);
+      toast.error(message);
     } finally {
       setLoadingItem(null);
     }

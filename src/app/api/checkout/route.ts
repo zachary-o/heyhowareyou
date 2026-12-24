@@ -70,7 +70,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   const appUrl = resolveAppUrl();
-  const redirectUrl =
+  const successUrl =
     item === "top_openers"
       ? `${appUrl}/explore?success=true`
       : `${appUrl}/?purchased=true`;
@@ -82,9 +82,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const baseUrl = isSandbox
     ? "https://sandbox-api.paddle.com"
     : "https://api.paddle.com";
-  const checkoutBase = isSandbox
-    ? "https://sandbox-buy.paddle.com"
-    : "https://buy.paddle.com";
 
   let res: Response;
   try {
@@ -97,7 +94,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       body: JSON.stringify({
         items: [{ price_id: priceId, quantity: 1 }],
         custom_data: { userId, item },
-        checkout: { url: redirectUrl },
       }),
     });
   } catch {
@@ -117,6 +113,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   return NextResponse.json({
-    url: `${checkoutBase}/checkout/${transactionId}`,
+    transactionId,
+    successUrl,
+    environment: isSandbox ? "sandbox" : "production",
   });
 }

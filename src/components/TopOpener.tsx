@@ -3,6 +3,7 @@
 import { OpenerType } from "@/types";
 import { AlertCircle, Check, Save } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import CopyToClipboard from "./CopyToClipboard";
 
 export default function TopOpener({
@@ -39,9 +40,10 @@ export default function TopOpener({
 
       setSaved(nextSaved || Boolean(data.alreadyBookmarked));
     } catch (e: unknown) {
-      setError(
-        e instanceof Error ? e.message : "Failed to update bookmark"
-      );
+      const message =
+        e instanceof Error ? e.message : "Failed to update bookmark";
+      setError(message);
+      toast.error(message);
     } finally {
       setSaving(false);
     }

@@ -14,6 +14,7 @@ type PaddleEventData = {
   transaction_id?: unknown;
   action?: unknown;
   status?: unknown;
+  items?: unknown;
   custom_data?: PaddleCustomData | null;
 };
 
@@ -28,6 +29,13 @@ function asNonEmptyString(value: unknown): string | null {
 
 function isFlamePackItem(item: string): boolean {
   return Object.prototype.hasOwnProperty.call(FLAMES_BY_ITEM, item);
+}
+
+function resolveItemQuantity(data: PaddleEventData): number {
+  if (!Array.isArray(data.items) || data.items.length === 0) return 1;
+  const first = data.items[0] as { quantity?: unknown } | null | undefined;
+  const qty = first?.quantity;
+  return typeof qty === "number" && Number.isInteger(qty) && qty >= 1 ? qty : 1;
 }
 
 async function recordProcessedTransaction(
@@ -97,7 +105,7 @@ async function handleTransactionCompleted(
       return jsonError("Failed to update user premium status.", 500);
     }
   } else if (isFlamePackItem(item)) {
-    const flamesToAdd = FLAMES_BY_ITEM[item]!;
+    const flamesToAdd = FLAMES_BY_ITEM[item]! * resolveItemQuantity(data);
     const { error } = await supabaseServer.rpc("increment_user_credits", {
       user_id: userId,
       amount: flamesToAdd,

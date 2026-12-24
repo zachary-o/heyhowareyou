@@ -6,6 +6,7 @@ import { useUser } from "@clerk/nextjs";
 import { BookmarkX, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { toast } from "sonner";
 import { OpenerType } from "../types/index";
 import CopyToClipboard from "./CopyToClipboard";
 
@@ -51,8 +52,11 @@ export default function SavedOpener({
       if (!res.ok) throw new Error(data.error || "Failed to update");
       router.refresh();
     } catch (e: unknown) {
+      const message =
+        e instanceof Error ? e.message : "Something went wrong";
       setIsPublic(!nextPublic);
-      setError(e instanceof Error ? e.message : "Something went wrong");
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }

@@ -3,7 +3,10 @@ import Blobs from "@/components/Blobs"
 import { MobileHeader } from "@/components/MobileHeader"
 import { TopLoadingBar } from "@/components/TopLoadingBar"
 import { SidebarProvider } from "@/components/ui/sidebar"
+import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { INITIAL_CREDITS } from "@/consts"
+import { ensureUserExists } from "@/lib/api-helpers"
 import { SITE_DESCRIPTION, SITE_NAME, getSiteUrl } from "@/lib/site"
 import { supabaseServer } from "@/lib/supabase-server"
 import { cn } from "@/lib/utils"
@@ -57,16 +60,33 @@ export default async function RootLayout({
           .select("credits")
           .eq("id", userId)
           .maybeSingle()
-      : Promise.resolve({ data: null }),
+      : Promise.resolve({ data: null, error: null }),
     cookies(),
   ])
 
-  const initialCredits =
-    userId && typeof userCreditsRow?.data?.credits === "number"
-      ? userCreditsRow.data.credits
-      : userId
-        ? 0
-        : null
+  let initialCredits: number | null = null
+  if (userId) {
+    if (typeof userCreditsRow?.data?.credits === "number") {
+      initialCredits = userCreditsRow.data.credits
+    } else if (!userCreditsRow?.error && !userCreditsRow?.data) {
+      const ensured = await ensureUserExists(userId)
+      if (ensured) {
+        const { data: createdRow } = await supabaseServer
+          .from("users")
+          .select("credits")
+          .eq("id", userId)
+          .maybeSingle()
+        initialCredits =
+          typeof createdRow?.credits === "number"
+            ? createdRow.credits
+            : INITIAL_CREDITS
+      } else {
+        initialCredits = 0
+      }
+    } else {
+      initialCredits = 0
+    }
+  }
   const defaultOpen = cookieStore.get("sidebar_state")?.value === "true"
 
   return (
@@ -94,6 +114,7 @@ export default async function RootLayout({
               </main>
             </SidebarProvider>
           </TooltipProvider>
+          <Toaster />
         </body>
       </html>
     </ClerkProvider>

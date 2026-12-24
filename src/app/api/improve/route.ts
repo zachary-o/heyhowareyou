@@ -43,10 +43,14 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ variants: result.variants });
   } catch (error: unknown) {
+    console.error(
+      "[POST /api/improve] AI error:",
+      error instanceof Error ? error.message : error
+    );
     await refundUserCredits(userId, IMPROVE_COST);
 
     return jsonError(
-      error instanceof Error ? error.message : "Something went wrong.",
+      "AI service is temporarily unavailable. Please try again in a moment.",
       502
     );
   }

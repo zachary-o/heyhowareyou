@@ -1,5 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
+import { INITIAL_CREDITS } from "@/consts";
 import { supabaseServer } from "@/lib/supabase-server";
 import type { ValidationResult } from "@/lib/validation";
 
@@ -88,25 +89,70 @@ export function getRatingSigningSecret(): string | null {
 }
 
 /**
+ * Atomically ensures a row exists in `users` with INITIAL_CREDITS.
+ * Uses ON CONFLICT DO NOTHING so existing balances/premium flags are never overwritten.
+ */
+export async function ensureUserExists(userId: string): Promise<boolean> {
+  const { error } = await supabaseServer
+    .from("users")
+    .upsert(
+      { id: userId, credits: INITIAL_CREDITS, is_premium: false },
+      { onConflict: "id", ignoreDuplicates: true }
+    );
+
+  if (error) {
+    console.error("Failed to ensure user row:", error.message);
+    return false;
+  }
+
+  return true;
+}
+
+/**
  * Atomically deducts credits for a user, returning a 402 or 500 response on failure.
+ * Lazily initializes missing user rows (e.g. if Clerk webhook was delayed) once before returning 402.
  */
 export async function deductUserCredits(
   userId: string,
   amount: number
 ): Promise<ResultOrResponse<number>> {
-  const { data: remaining, error } = await supabaseServer.rpc(
-    "deduct_credits",
-    {
-      user_id: userId,
-      amount,
-    }
-  );
+  let { data: remaining, error } = await supabaseServer.rpc("deduct_credits", {
+    user_id: userId,
+    amount,
+  });
 
   if (error) {
     return {
       ok: false,
       response: jsonError("Failed to deduct credits.", 500),
     };
+  }
+
+  if (remaining === null) {
+    const { data: existingUser, error: lookupError } = await supabaseServer
+      .from("users")
+      .select("id")
+      .eq("id", userId)
+      .maybeSingle();
+
+    if (!lookupError && !existingUser) {
+      const created = await ensureUserExists(userId);
+      if (created) {
+        const retry = await supabaseServer.rpc("deduct_credits", {
+          user_id: userId,
+          amount,
+        });
+        remaining = retry.data;
+        error = retry.error;
+
+        if (error) {
+          return {
+            ok: false,
+            response: jsonError("Failed to deduct credits.", 500),
+          };
+        }
+      }
+    }
   }
 
   if (remaining === null || typeof remaining !== "number") {

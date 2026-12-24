@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   FULL_CONTEXT_COST,
   IMPROVE_COST,
+  INITIAL_CREDITS,
   MAX_OPENER_LENGTH,
   MAX_SCREENSHOT_BASE64_LENGTH,
 } from "@/consts";
@@ -40,6 +41,7 @@ vi.mock("@/services/ai", () => ({
 }));
 
 import { POST as bookmarkPost, DELETE as bookmarkDelete } from "@/app/api/bookmark/route";
+import { GET as creditsGet } from "@/app/api/credits/route";
 import { POST as improvePost } from "@/app/api/improve/route";
 import { DELETE as openerDelete, PATCH as openerPatch } from "@/app/api/opener/route";
 import { POST as ratePost } from "@/app/api/rate/route";
@@ -62,8 +64,15 @@ type OpenerRow = {
   is_public: boolean;
 };
 
+type UserRow = {
+  id: string;
+  credits: number;
+  is_premium: boolean;
+};
+
 type SupabaseRecorder = {
   rows: OpenerRow[];
+  users: UserRow[];
   upsertCalls: Array<{ table: string; values: unknown; options?: unknown }>;
   insertCalls: Array<{ table: string; values: unknown }>;
   updateCalls: Array<{
@@ -79,6 +88,7 @@ type SupabaseRecorder = {
 
 type SetupSupabaseOptions = {
   deleteError?: { code?: string; message: string } | null;
+  initialUsers?: UserRow[];
 };
 
 function setupSupabaseTables(
@@ -87,6 +97,9 @@ function setupSupabaseTables(
 ): SupabaseRecorder {
   const recorder: SupabaseRecorder = {
     rows: initialOpeners.map((row) => ({ ...row })),
+    users: (options.initialUsers ?? [{ id: "user_123", credits: 0, is_premium: false }]).map(
+      (u) => ({ ...u })
+    ),
     upsertCalls: [],
     insertCalls: [],
     updateCalls: [],
@@ -113,7 +126,32 @@ function setupSupabaseTables(
           values: payload,
           options: upsertOptions,
         });
+        const row = payload as Partial<UserRow> | null;
+        if (row?.id && !recorder.users.some((u) => u.id === row.id)) {
+          recorder.users.push({
+            id: row.id,
+            credits: row.credits ?? INITIAL_CREDITS,
+            is_premium: row.is_premium ?? false,
+          });
+        }
         return { data: null, error: null };
+      }
+
+      if (table === "users" && mode === "select") {
+        const matches = recorder.users.filter((u) =>
+          Object.entries(filters).every(
+            ([key, value]) => u[key as keyof UserRow] === value
+          )
+        );
+        if (cardinality === "single") {
+          return matches[0]
+            ? { data: matches[0], error: null }
+            : { data: null, error: { code: "PGRST116", message: "0 rows" } };
+        }
+        if (cardinality === "maybeSingle") {
+          return { data: matches[0] ?? null, error: null };
+        }
+        return { data: matches, error: null };
       }
 
       if (table === "openers" && mode === "insert") {
@@ -399,8 +437,10 @@ describe("POST /api/rate", () => {
       screenshots: [VALID_SCREENSHOT],
     });
     const res = await ratePost(req);
+    const body = (await res.json()) as { error?: string };
 
-    expect([500, 502]).toContain(res.status);
+    expect(res.status).toBe(502);
+    expect(body.error).not.toContain("Upstream failure");
     expect(mocks.rpc).toHaveBeenNthCalledWith(1, "deduct_credits", {
       user_id: "user_123",
       amount: FULL_CONTEXT_COST,
@@ -547,8 +587,10 @@ describe("POST /api/improve", () => {
       feedback: "Needs specificity",
     });
     const res = await improvePost(req);
+    const body = (await res.json()) as { error?: string };
 
     expect(res.status).toBe(502);
+    expect(body.error).not.toContain("AI timeout");
     expect(mocks.rpc).toHaveBeenNthCalledWith(1, "deduct_credits", {
       user_id: "user_123",
       amount: IMPROVE_COST,
@@ -1160,5 +1202,76 @@ describe("DELETE /api/opener", () => {
       id: VALID_UUID,
       user_id: "user_123",
     });
+  });
+});
+
+describe("GET /api/credits & lazy user initialization", () => {
+  it("returns 401 when unauthenticated", async () => {
+    mocks.auth.mockResolvedValue({ userId: null });
+    const res = await creditsGet();
+    expect(res.status).toBe(401);
+  });
+
+  it("returns existing user credits without calling upsert", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_existing" });
+    const db = setupSupabaseTables([], {
+      initialUsers: [{ id: "user_existing", credits: 12, is_premium: false }],
+    });
+
+    const res = await creditsGet();
+    const body = (await res.json()) as { credits: number };
+
+    expect(res.status).toBe(200);
+    expect(body).toEqual({ credits: 12 });
+    expect(db.upsertCalls).toHaveLength(0);
+  });
+
+  it("lazily initializes a missing user row with INITIAL_CREDITS (5)", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_brand_new" });
+    const db = setupSupabaseTables([], { initialUsers: [] });
+
+    const res = await creditsGet();
+    const body = (await res.json()) as { credits: number };
+
+    expect(res.status).toBe(200);
+    expect(body).toEqual({ credits: INITIAL_CREDITS });
+    expect(db.upsertCalls).toHaveLength(1);
+    expect(db.upsertCalls[0]?.values).toEqual({
+      id: "user_brand_new",
+      credits: INITIAL_CREDITS,
+      is_premium: false,
+    });
+    expect(db.upsertCalls[0]?.options).toEqual({
+      onConflict: "id",
+      ignoreDuplicates: true,
+    });
+  });
+
+  it("lazily initializes a missing user row before failing 402 in POST /api/rate full mode", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_delayed_webhook" });
+    const db = setupSupabaseTables([], { initialUsers: [] });
+    mocks.rpc
+      .mockResolvedValueOnce({ data: null, error: null })
+      .mockResolvedValueOnce({ data: INITIAL_CREDITS - FULL_CONTEXT_COST, error: null });
+    mocks.rateOpenerWithAI.mockResolvedValueOnce({
+      score: 8,
+      verdict: "Strong",
+      feedback: "Great hook.",
+    });
+
+    const req = makeJsonRequest("http://localhost/api/rate", "POST", {
+      opener: "Loved your travel photo!",
+      mode: "full",
+    });
+    const res = await ratePost(req);
+
+    expect(res.status).toBe(200);
+    expect(db.upsertCalls).toHaveLength(1);
+    expect(db.upsertCalls[0]?.values).toEqual({
+      id: "user_delayed_webhook",
+      credits: INITIAL_CREDITS,
+      is_premium: false,
+    });
+    expect(mocks.rpc).toHaveBeenCalledTimes(2);
   });
 });

@@ -54,13 +54,13 @@
    *Виправлення:* додано `rollbackProcessedTransaction`, який видаляє ключ із `processed_transactions` у гілці помилки БД, щоб повторний webhook від Paddle зміг коректно виконати нарахування.
 2. **[Minor] Багаторазове використання `ratingToken` протягом 24 год (`src/app/api/save/route.ts`):**
    `ratingToken` не прив'язаний до `userId` (це усвідомлений компроміс для флоу «гість оцінив → увійшов → зберіг») і не має одноразового `jti`. Протягом 24 годин авторизований користувач може викликати `/api/save` повторно з тим самим токеном і створити кілька дублікатів одного опенера в `openers`.
-3. **[Minor] Повернення сирого `error.message` у `502` відповідях (`src/app/api/rate/route.ts:77`, `src/app/api/improve/route.ts:49`):**
-   Якщо відсутній ключ провайдера (`Missing Groq API key`) або виникає мережевий збій, деталі внутрішньої конфігурації віддаються клієнту. Краще повертати уніфіковане повідомлення клієнту й логувати причину на сервері.
+3. **[Minor — [Виправлено]] Повернення сирого `error.message` у `502` відповідях (`src/app/api/rate/route.ts:77`, `src/app/api/improve/route.ts:49`):**
+   *Виправлення:* детальна помилка провайдера тепер логується на сервері через `console.error`, а клієнту повертається уніфіковане повідомлення `"AI service is temporarily unavailable. Please try again in a moment."`.
 4. **[Minor] Спільний bucket rate limit для `/api/rate` і `/api/improve` та fallback `"unknown"`:**
    - Обидва маршрути використовують однаковий префікс `ratelimit:user`, тому витрачають один спільний ліміт `30/год`.
    - За відсутності IP-заголовків (`cf-connecting-ip`, `x-forwarded-for`, `x-real-ip`) `getClientIp` повертає `"unknown"`, об'єднуючи таких гостей в один bucket (на Cloudflare Workers за проксі `cf-connecting-ip` присутній, але локально або за іншим проксі це варто враховувати).
-5. **[Minor] Незареєстрований рядок у `users`, якщо пропущено Clerk webhook:**
-   Якщо при реєстрації в Clerk вебхук `user.created` не дійшов (або юзер був створений до налаштування вебхука), рядок у `users` відсутній. Тоді `GET /api/credits` повертає `0`, а `deduct_credits` повертає `null` (`402 Not enough Flames`), позбавляючи користувача 5 стартових Flames. (Допоміжний lazy-upsert із `INITIAL_CREDITS` у `/api/credits` або `deduct_credits` вирішив би це в майбутньому).
+5. **[Minor — [Виправлено]] Незареєстрований рядок у `users`, якщо пропущено Clerk webhook:**
+   *Виправлення:* додано ідемпотентний `ensureUserExists` (`ON CONFLICT DO NOTHING` із `INITIAL_CREDITS = 5`) у `src/lib/api-helpers.ts`, який викликається при відсутньому рядку користувача у `GET /api/credits`, `RootLayout` та `deductUserCredits`.
 
 ---
 
@@ -106,16 +106,16 @@
 ### A. База даних та Cloudflare середовище
 - [x] Виконати `supabase/migrations/0001_initial_schema.sql` на БД Supabase (`npm run db:push` виконано) і перевірити наявність таблиць (`users`, `openers`, `saved_openers`, `processed_transactions`), RLS та 5 RPC-функцій.
 - [ ] Заповнити всі змінні з `.env.example` у Cloudflare Workers Secrets/Vars (особливо `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `RATING_SIGNING_SECRET`, `NEXT_PUBLIC_APP_URL`, `GROQ_MODEL`, `AI_MULTIMODAL_PROVIDER`, `GEMINI_API_KEY` / `OPENROUTER_MODEL`, Live/Sandbox ключі Paddle і Price IDs для `flames_15`, `flames_35`, `flames_100`, `top_openers`).
-- [ ] Перевірити збірку під Cloudflare: `npm run preview`.
+- [x] Перевірити збірку під Cloudflare: `npm run preview` (збірка `.open-next/worker.js` успішна, `http://localhost:8787/` відкривається без помилок; додано `open-next.config.ts`, оновлено `.gitignore` та `eslint.config.mjs`).
 
 ### B. Основний флоу в браузері (Desktop + Mobile viewport)
 - [x] **Навігація та сайдбар (Desktop + Mobile):** перевірено Gemini-style згортання сайдбара в іконки поверх прозорого rail (`collapsible="icon"`) на десктопі та sticky `MobileHeader` (з `SidebarTrigger`, `SITE_NAME` і живим індикатором `🔥 {credits}` / `🔥 Buy Flames`) на мобільному екрані.
-- [ ] **Реєстрація нового юзера (Clerk Webhook):** створити новий акаунт → перевірити, що в БД з'явився користувач з `5 Flames`.
-- [x] **Basic rating:** оцінити опенер (перевірено з реальним Groq API); *залишилось для фінальної перевірки: валідація порожнього / >500 символів (`400`) і `429` при перевищенні rate limit*.
+- [x] **Реєстрація нового юзера (Clerk Webhook):** перевірено `POST /api/webhook/clerk` проти живого Supabase (відсутні/невалідні/прострочені Svix-заголовки → `400`, валідний `user.created` → створює користувача з `5 Flames` і `is_premium = false`, повторний `user.created` не затирає існуючий баланс/преміум).
+- [x] **Basic rating:** оцінити опенер (перевірено з реальним Groq API), перевірено валідацію порожнього / >500 символів (`400`) і `429` + `Retry-After` при перевищенні rate limit (Upstash Redis).
 - [x] **Full context зі скріншотами (Mobile/Desktop):** вибрано `App`, завантажено 1–3 стиснених скріншоти, перевірено мініатюри, дисклеймер приватності, видалення та відповідь Gemini (`gemini-2.5-flash`).
 - [x] **Improve:** перевірено генерацію 3 персоналізованих варіантів зі скріншотами (`Option 1..3`) і копіюванням у буфер обміну.
 - [x] **Save → Share та `/saved`:** перевірено збереження та публікацію `Save opener` → `Share it` та `Make private` у `/saved`.
-- [ ] **Анти-підробка рейтингу (API):** надіслати `POST /api/save` через `curl`/DevTools із підміненим `score: 9` при старому `ratingToken` → очікувати `403`. Надіслати `PATCH /api/opener` (`is_public: true`) для опенера з `score < 7` → очікувати `403`.
+- [x] **Анти-підробка рейтингу (API):** перевірено `POST /api/save` із підміненим `score` при валідному `ratingToken` → `403`, та `PATCH /api/opener` (`is_public: true`) для опенера зі `score < 7` → `403`.
 
 ### C. `/explore`, `/saved` та Earn-back
 - [x] **Paywall `/explore`:** неавторизований → редірект на `/sign-in`; авторизований без `is_premium` → редірект на `/pricing` (перевірено з преміум і без).
@@ -125,9 +125,10 @@
   - Оновлене правило (Варіант Б, див. `saved-management/PRD.md`): `Make private` прибирає опенер із `/explore`, але залишає вже збережену закладку в користувача Б (`Hidden from Explore`); з чужих закладок він зникає після повного видалення автором (`Delete`).
 
 ### D. Оплата та вебхуки Paddle
-- [x] **Гість на `/pricing`:** клік по кнопці купівлі відкриває модалку входу Clerk *(перевірити те саме в `BuyFlamesModal` на `/` під час тесту Paddle)*.
-- [ ] **Покупка Flames (`flames_15` / `35` / `100`):** після оплати в Paddle Checkout редірект веде на `/?purchased=true`, з'являється банер підтвердження і баланс Flames оновлюється.
-- [ ] **Покупка `Top Openers` (`$4.99`):** після оплати редірект веде на `/explore?success=true`, відкривається доступ до `/explore` і з'являється банер.
-- [ ] **Idempotency & Refund (Paddle Webhook Simulator / `curl`):**
-  - Повторно відправити той самий `transaction.completed` webhook → відповідь `200 { received: true, duplicate: true }`, баланс не дублюється.
-  - Відправити `transaction.adjusted` (`action: "refund"`, `status: "approved"`) → `is_premium` стає `false` або списуються Flames (не нижче `0`).
+- [x] **Гість на `/pricing` та `/`:** клік по кнопці купівлі відкриває модалку входу Clerk (перевірено на `/pricing`; на `/` усі платні точки входу для гостя ведуть у `<SignInButton mode="modal">`).
+- [x] **Покупка Flames (`flames_15` / `35` / `100`):** переведено на Paddle.js v2 Overlay (`src/lib/paddle-client.ts`); після оплати в Paddle Sandbox редірект веде на `/?purchased=true`, з'являється банер підтвердження (`Purchase confirmed`), а `POST /api/webhook/paddle` реально нараховує Flames у Supabase (`+15` та `qty*15`).
+- [x] **Покупка `Top Openers` (`$4.99`):** після оплати редірект веде на `/explore?success=true` із екраном очікування `ExploreUnlockPending` (polling `GET /api/me` до приходу вебхука, без передчасного редіректу на `/pricing`), а `POST /api/webhook/paddle` відкриває `is_premium = true`.
+- [x] **Idempotency, підпис & Refund (`POST /api/webhook/paddle` проти живого Supabase):**
+  - Відсутній/невалідний підпис та replay `>300s` → `400`.
+  - Повторний `transaction.completed` → `200 { received: true, duplicate: true }`, баланс/`is_premium` не дублюються.
+  - `transaction.adjusted` (`pending_approval` ігнорується; `action: "refund"`, `status: "approved"`) → `is_premium` стає `false` або списуються Flames із floor `0` (не нижче нуля), дублікат рефанда → `duplicate: true`.

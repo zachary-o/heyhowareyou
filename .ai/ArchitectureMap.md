@@ -70,6 +70,7 @@ src/
 │   ├── loading-events.ts         # Кастомні події глобального прогрес-бару start/stopGlobalLoading
 │   ├── crypto.ts                 # timingSafeEqual, ratingToken HMAC, Paddle/Clerk signatures
 │   ├── image-compression.ts      # Клієнтське стиснення скріншотів (<= 1024px JPEG)
+│   ├── paddle-client.ts          # Lazy-завантаження Paddle.js v2 і відкриття Overlay Checkout
 │   ├── ratelimit.ts              # Upstash Redis rate limiter + IP extraction
 │   ├── site.ts                   # Єдине джерело бренду, email та URL сайту
 │   ├── supabase.ts               # Публічний клієнт Supabase
@@ -84,6 +85,7 @@ src/
 │   ├── HomeClient.tsx            # Основний флоу оцінки, скріншотів, improve, save/share
 │   ├── PricingClient.tsx         # Сторінка тарифів
 │   ├── BuyFlamesModal.tsx        # Модалка купівлі пакетів Flames
+│   ├── ExploreUnlockPending.tsx  # Стан очікування + polling /api/me на /explore?success=true до приходу Paddle webhook
 │   ├── SavedClient.tsx           # Клієнт /saved: 2 вкладки, пошук, сортування, пагінація, модалки видалення
 │   ├── SavedOpener.tsx           # Картка опенера в /saved (публічність, earn-back, видалення/зняття закладки)
 │   ├── TopLoadingBar.tsx         # Глобальна верхня смужка прогресу переходів/перезавантажень
@@ -112,5 +114,5 @@ src/
 - **Clerk:** `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `CLERK_WEBHOOK_SECRET`
 - **AI:** `GROQ_API_KEY`, `GROQ_MODEL`, `AI_MULTIMODAL_PROVIDER` (`gemini` | `openrouter`), `GEMINI_API_KEY`, `GEMINI_MODEL`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `AI_MOCK` (+ опціональні `SYSTEM_PROMPT`, `IMPROVE_PROMPT`)
 - **Security & Rate Limiting:** `RATING_SIGNING_SECRET`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`
-- **Paddle:** `PADDLE_ENV`, `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_PRICE_TOP_OPENERS`, `PADDLE_PRICE_FLAMES_15`, `PADDLE_PRICE_FLAMES_35`, `PADDLE_PRICE_FLAMES_100`
+- **Paddle:** `PADDLE_ENV`, `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN`, `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_PRICE_TOP_OPENERS`, `PADDLE_PRICE_FLAMES_15`, `PADDLE_PRICE_FLAMES_35`, `PADDLE_PRICE_FLAMES_100`
 - **App URL:** `NEXT_PUBLIC_APP_URL`

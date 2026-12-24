@@ -292,7 +292,7 @@ describe("POST /api/checkout", () => {
     { item: "flames_35", priceId: TEST_ENV.PADDLE_PRICE_FLAMES_35 },
     { item: "flames_100", priceId: TEST_ENV.PADDLE_PRICE_FLAMES_100 },
   ])(
-    "creates Paddle transaction for $item with /?purchased=true redirect and returns 200 { url }",
+    "creates Paddle transaction for $item with /?purchased=true successUrl and returns 200 { transactionId, successUrl, environment }",
     async ({ item, priceId }) => {
       mocks.auth.mockResolvedValue({ userId: "user_abc" });
       mocks.fetch.mockResolvedValue(
@@ -307,11 +307,18 @@ describe("POST /api/checkout", () => {
         JSON.stringify({ item })
       );
       const res = await checkoutPost(req);
-      const body = (await res.json()) as { url?: string };
+      const body = (await res.json()) as {
+        transactionId?: string;
+        successUrl?: string;
+        environment?: string;
+      };
 
       expect(res.status).toBe(200);
-      expect(typeof body.url).toBe("string");
-      expect(body.url).toContain(`txn_${item}`);
+      expect(body.transactionId).toBe(`txn_${item}`);
+      expect(body.successUrl).toBe(
+        `${TEST_ENV.NEXT_PUBLIC_APP_URL}/?purchased=true`
+      );
+      expect(["sandbox", "production"]).toContain(body.environment);
 
       expect(mocks.fetch).toHaveBeenCalledTimes(1);
       const [fetchUrl, fetchInit] = mocks.fetch.mock.calls[0] as [
@@ -327,17 +334,15 @@ describe("POST /api/checkout", () => {
       const sentPayload = JSON.parse(String(fetchInit.body)) as {
         items: Array<{ price_id: string; quantity: number }>;
         custom_data: { userId: string; item: string };
-        checkout: { url: string };
+        checkout?: unknown;
       };
       expect(sentPayload.items).toEqual([{ price_id: priceId, quantity: 1 }]);
       expect(sentPayload.custom_data).toEqual({ userId: "user_abc", item });
-      expect(sentPayload.checkout.url).toBe(
-        `${TEST_ENV.NEXT_PUBLIC_APP_URL}/?purchased=true`
-      );
+      expect(sentPayload.checkout).toBeUndefined();
     }
   );
 
-  it("creates Paddle transaction for top_openers with /explore?success=true redirect and returns 200 { url }", async () => {
+  it("creates Paddle transaction for top_openers with /explore?success=true successUrl and returns 200 { transactionId, successUrl, environment }", async () => {
     mocks.auth.mockResolvedValue({ userId: "user_premium" });
     mocks.fetch.mockResolvedValue(
       new Response(JSON.stringify({ data: { id: "txn_top_1" } }), {
@@ -351,18 +356,25 @@ describe("POST /api/checkout", () => {
       JSON.stringify({ item: "top_openers" })
     );
     const res = await checkoutPost(req);
-    const body = (await res.json()) as { url?: string };
+    const body = (await res.json()) as {
+      transactionId?: string;
+      successUrl?: string;
+      environment?: string;
+    };
 
     expect(res.status).toBe(200);
-    expect(typeof body.url).toBe("string");
-    expect(body.url).toContain("txn_top_1");
+    expect(body.transactionId).toBe("txn_top_1");
+    expect(body.successUrl).toBe(
+      `${TEST_ENV.NEXT_PUBLIC_APP_URL}/explore?success=true`
+    );
+    expect(["sandbox", "production"]).toContain(body.environment);
 
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
     const [, fetchInit] = mocks.fetch.mock.calls[0] as [string, RequestInit];
     const sentPayload = JSON.parse(String(fetchInit.body)) as {
       items: Array<{ price_id: string; quantity: number }>;
       custom_data: { userId: string; item: string };
-      checkout: { url: string };
+      checkout?: unknown;
     };
     expect(sentPayload.items).toEqual([
       { price_id: TEST_ENV.PADDLE_PRICE_TOP_OPENERS, quantity: 1 },
@@ -371,12 +383,10 @@ describe("POST /api/checkout", () => {
       userId: "user_premium",
       item: "top_openers",
     });
-    expect(sentPayload.checkout.url).toBe(
-      `${TEST_ENV.NEXT_PUBLIC_APP_URL}/explore?success=true`
-    );
+    expect(sentPayload.checkout).toBeUndefined();
   });
 
-  it("returns 502 (or 500) without url when Paddle API responds non-OK", async () => {
+  it("returns 502 (or 500) without transactionId when Paddle API responds non-OK", async () => {
     mocks.auth.mockResolvedValue({ userId: "user_123" });
     mocks.fetch.mockResolvedValue(
       new Response(
@@ -393,10 +403,13 @@ describe("POST /api/checkout", () => {
       JSON.stringify({ item: "flames_15" })
     );
     const res = await checkoutPost(req);
-    const body = (await res.json()) as { url?: string; error?: string };
+    const body = (await res.json()) as {
+      transactionId?: string;
+      error?: string;
+    };
 
     expect([500, 502]).toContain(res.status);
-    expect(body.url).toBeUndefined();
+    expect(body.transactionId).toBeUndefined();
   });
 });
 
@@ -509,6 +522,36 @@ describe("POST /api/webhook/paddle", () => {
       });
     }
   );
+
+  it("multiplies flames by item quantity when quantity > 1 on transaction.completed", async () => {
+    const transactionId = "txn_flames_qty2";
+    const userId = "user_qty";
+    const rawBody = JSON.stringify({
+      event_type: "transaction.completed",
+      data: {
+        id: transactionId,
+        items: [{ quantity: 2 }],
+        custom_data: { userId, item: "flames_15" },
+      },
+    });
+    const signature = await signPaddleWebhook(
+      rawBody,
+      TEST_ENV.PADDLE_WEBHOOK_SECRET
+    );
+
+    const req = makeRequest("http://localhost/api/webhook/paddle", rawBody, {
+      "paddle-signature": signature,
+    });
+    const res = await paddleWebhookPost(req);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body).toEqual({ received: true });
+    expect(mocks.rpc).toHaveBeenCalledWith("increment_user_credits", {
+      user_id: userId,
+      amount: 30,
+    });
+  });
 
   it("records idempotency key and upserts is_premium=true on transaction.completed for top_openers", async () => {
     const transactionId = "txn_top_openers_001";

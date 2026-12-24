@@ -69,12 +69,16 @@ export async function POST(req: NextRequest) {
       ratingToken,
     });
   } catch (error: unknown) {
+    console.error(
+      "[POST /api/rate] AI error:",
+      error instanceof Error ? error.message : error
+    );
     if (shouldCharge) {
       await refundUserCredits(userId, FULL_CONTEXT_COST);
     }
 
     return jsonError(
-      error instanceof Error ? error.message : "Something went wrong.",
+      "AI service is temporarily unavailable. Please try again in a moment.",
       502
     );
   }

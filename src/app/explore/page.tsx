@@ -1,3 +1,4 @@
+import ExploreUnlockPending from "@/components/ExploreUnlockPending";
 import TopOpener from "@/components/TopOpener";
 import { MIN_PUBLIC_SCORE } from "@/consts";
 import { supabaseServer } from "@/lib/supabase-server";
@@ -25,16 +26,22 @@ export default async function ExplorePage({
   const { userId } = await auth();
   if (!userId) redirect("/sign-in");
 
+  const resolvedParams = await searchParams;
+  const showSuccessBanner = resolvedParams.success === "true";
+
   const { data: user } = await supabaseServer
     .from("users")
     .select("is_premium")
     .eq("id", userId)
     .single();
 
-  if (!user?.is_premium) redirect("/pricing");
+  if (!user?.is_premium) {
+    if (showSuccessBanner) {
+      return <ExploreUnlockPending />;
+    }
+    redirect("/pricing");
+  }
 
-  const resolvedParams = await searchParams;
-  const showSuccessBanner = resolvedParams.success === "true";
   const parsedPage = Number.parseInt(resolvedParams.page ?? "1", 10);
   const page = Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
   const offset = (page - 1) * PAGE_SIZE;

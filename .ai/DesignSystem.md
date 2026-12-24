@@ -55,6 +55,7 @@
 - `Sheet` (`src/components/ui/sheet.tsx`)
 - `Sidebar`, `SidebarProvider`, `SidebarTrigger`, `SidebarContent`, `SidebarFooter`, `SidebarGroup`, `SidebarMenu`, `SidebarMenuButton`, `SidebarMenuItem` (`src/components/ui/sidebar.tsx`)
 - `Skeleton` (`src/components/ui/skeleton.tsx`)
+- `Toaster` (`src/components/ui/sonner.tsx` — глобальні toast-нотифікації на базі `sonner`)
 - `Tooltip`, `TooltipProvider` (`src/components/ui/tooltip.tsx`)
 
 > **Технічний борг UI:** Частина специфічних інтерактивних кнопок у продуктових компонентах поки стилізована під тимчасовий візуальний дизайн. Під час запланованого редизайну їх слід уніфікувати через `Button` або явні стилізовані варіанти згідно з новою дизайн-системою.

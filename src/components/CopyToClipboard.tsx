@@ -2,6 +2,7 @@
 
 import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 export default function CopyToClipboard({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
@@ -20,7 +21,7 @@ export default function CopyToClipboard({ text }: { text: string }) {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
       timeoutRef.current = setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Clipboard API may be unavailable in non-secure contexts
+      toast.error("Could not copy to clipboard.");
     }
   };
 
