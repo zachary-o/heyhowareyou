@@ -15,6 +15,7 @@ import {
 import { SITE_NAME } from "@/lib/site";
 import { SignInButton, useClerk } from "@clerk/nextjs";
 import {
+  BookOpen,
   Bookmark,
   Flame,
   Gem,
@@ -31,6 +32,7 @@ const navItems = [
   { title: "My Openers", url: "/saved", icon: Bookmark },
   { title: "Top Openers", url: "/explore", icon: Flame },
   { title: "Pricing", url: "/pricing", icon: Gem },
+  { title: "Blog", url: "/blog", icon: BookOpen },
   { title: "Tips & Advice", url: "/tips", icon: Lightbulb },
 ];
 
@@ -107,7 +109,11 @@ export function AppSidebar({
           <SidebarMenu className="gap-1.5">
             {navItems.map((item) => {
               const Icon = item.icon;
-              const isActive = pathname === item.url;
+              const isActive =
+                item.url === "/"
+                  ? pathname === "/"
+                  : pathname === item.url ||
+                    pathname.startsWith(`${item.url}/`);
 
               return (
                 <SidebarMenuItem key={item.title}>

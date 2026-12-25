@@ -24,7 +24,13 @@ import type {
 import { getScoreColor } from "@/utils";
 import { SignInButton, useUser } from "@clerk/nextjs";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { toast } from "sonner";
 import BuyFlamesModal from "./BuyFlamesModal";
 import CopyToClipboard from "./CopyToClipboard";
@@ -36,6 +42,34 @@ type ScreenshotPreview = {
   name: string;
 };
 
+export type HomeClientProps = {
+  defaultApp?: DatingApp;
+  heading?: string;
+  subtitle?: string;
+  badgeText?: string;
+};
+
+const noopSubscribe = () => () => {};
+
+function getClientSubmitModifierKey(): "⌘" | "Ctrl" | null {
+  if (typeof navigator === "undefined") return null;
+
+  const navWithUaData = navigator as Navigator & {
+    userAgentData?: { platform?: string };
+  };
+  const platformSource =
+    navWithUaData.userAgentData?.platform ||
+    navigator.platform ||
+    navigator.userAgent ||
+    "";
+
+  return /mac|ipod|iphone|ipad/i.test(platformSource) ? "⌘" : "Ctrl";
+}
+
+function getServerSubmitModifierKey(): null {
+  return null;
+}
+
 async function readJsonSafe<T>(
   res: Response
 ): Promise<Partial<T> & { error?: string }> {
@@ -46,7 +80,12 @@ async function readJsonSafe<T>(
   }
 }
 
-export default function HomeClient() {
+export default function HomeClient({
+  defaultApp,
+  heading,
+  subtitle,
+  badgeText,
+}: HomeClientProps = {}) {
   const [opener, setOpener] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [loading, setLoading] = useState(false);
@@ -63,7 +102,9 @@ export default function HomeClient() {
 
   // Mode & context
   const [mode, setMode] = useState<RatingMode>("basic");
-  const [selectedApp, setSelectedApp] = useState<DatingApp | "">("");
+  const [selectedApp, setSelectedApp] = useState<DatingApp | "">(
+    defaultApp ?? ""
+  );
   const [compressedScreenshots, setCompressedScreenshots] = useState<
     ScreenshotPayload[]
   >([]);
@@ -83,6 +124,14 @@ export default function HomeClient() {
   const savedOpenerRef = useRef<string | null>(null);
   const activePreviewUrlsRef = useRef<string[]>([]);
   const { isSignedIn, user } = useUser();
+  const submitModifierKey = useSyncExternalStore(
+    noopSubscribe,
+    getClientSubmitModifierKey,
+    getServerSubmitModifierKey
+  );
+
+  const activeApp: DatingApp | undefined =
+    defaultApp ?? (mode === "full" ? selectedApp || undefined : undefined);
 
   const revokeAllPreviewUrls = useCallback(() => {
     for (const url of activePreviewUrlsRef.current) {
@@ -225,7 +274,7 @@ export default function HomeClient() {
         "rate_submitted",
         {
           mode,
-          app: mode === "full" && selectedApp ? selectedApp : undefined,
+          app: activeApp,
           screenshot_count: mode === "full" ? compressedScreenshots.length : 0,
           is_signed_in: Boolean(isSignedIn),
         },
@@ -235,7 +284,7 @@ export default function HomeClient() {
       const body = {
         opener,
         mode,
-        app: selectedApp || undefined,
+        app: activeApp,
         screenshots:
           mode === "full" && compressedScreenshots.length > 0
             ? compressedScreenshots
@@ -400,7 +449,7 @@ export default function HomeClient() {
         "improve_clicked",
         {
           mode,
-          app: mode === "full" && selectedApp ? selectedApp : undefined,
+          app: activeApp,
           screenshot_count: mode === "full" ? compressedScreenshots.length : 0,
         },
         user?.id
@@ -412,7 +461,7 @@ export default function HomeClient() {
         body: JSON.stringify({
           opener,
           feedback: result.feedback,
-          app: mode === "full" && selectedApp ? selectedApp : undefined,
+          app: activeApp,
           screenshots:
             mode === "full" && compressedScreenshots.length > 0
               ? compressedScreenshots
@@ -485,7 +534,7 @@ export default function HomeClient() {
     setError("");
     setInsufficientCredits(false);
     setMode("basic");
-    setSelectedApp("");
+    setSelectedApp(defaultApp ?? "");
     setCompressedScreenshots([]);
     setScreenshotPreviews([]);
     setTimeout(() => textareaRef.current?.focus(), 100);
@@ -530,19 +579,24 @@ export default function HomeClient() {
 
         <div className="inline-flex items-center gap-2 mb-4 px-3 py-1 rounded-full border border-white/10 bg-white/5 text-[11px] sm:text-xs text-white/50 tracking-wide">
           <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse shrink-0" />
-          Calibrated on real dating app openers that actually get replies
+          {badgeText ??
+            "Calibrated on real dating app openers that actually get replies"}
         </div>
 
         <h1
           className="text-4xl sm:text-5xl font-bold text-white tracking-tight mb-3"
           style={{ fontFamily: "var(--font-serif)", letterSpacing: "-0.03em" }}
         >
-          {SITE_NAME}
+          {heading ?? SITE_NAME}
         </h1>
 
         <p className="text-white/50 text-sm sm:text-base max-w-sm mx-auto leading-relaxed">
-          Because &ldquo;Hey, how are you&rdquo; isn&apos;t working — get honest
-          feedback before you hit send.
+          {subtitle ?? (
+            <>
+              Because &ldquo;Hey, how are you&rdquo; isn&apos;t working — get
+              honest feedback before you hit send.
+            </>
+          )}
         </p>
 
         {/* Credits badge (desktop; mobile uses MobileHeader) */}
@@ -619,36 +673,40 @@ export default function HomeClient() {
               {/* Full context options */}
               {mode === "full" && (
                 <div className="px-4 pt-3 space-y-3">
-                  {/* App selector */}
-                  <div>
-                    <p className="text-xs text-white/40 mb-2 uppercase tracking-widest">
-                      Dating app
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      {DATING_APPS.map((app) => (
-                        <button
-                          key={app}
-                          type="button"
-                          onClick={() =>
-                            setSelectedApp(selectedApp === app ? "" : app)
-                          }
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer border ${
-                            selectedApp === app
-                              ? "bg-pink-500/20 text-white/90 border-pink-500/40"
-                              : "bg-white/5 text-white/45 border-white/10 hover:text-white/70"
-                          }`}
-                        >
-                          <DatingAppIcon app={app} />
-                          {app}
-                        </button>
-                      ))}
+                  {/* App selector (universal homepage only) */}
+                  {!defaultApp && (
+                    <div>
+                      <p className="text-xs text-white/40 mb-2 uppercase tracking-widest">
+                        Dating app
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {DATING_APPS.map((app) => (
+                          <button
+                            key={app}
+                            type="button"
+                            onClick={() =>
+                              setSelectedApp(selectedApp === app ? "" : app)
+                            }
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer border ${
+                              selectedApp === app
+                                ? "bg-pink-500/20 text-white/90 border-pink-500/40"
+                                : "bg-white/5 text-white/45 border-white/10 hover:text-white/70"
+                            }`}
+                          >
+                            <DatingAppIcon app={app} />
+                            {app}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* Screenshot upload */}
                   <div>
                     <p className="text-xs text-white/40 mb-2 uppercase tracking-widest">
-                      Profile screenshots{" "}
+                      {defaultApp
+                        ? `${defaultApp} profile screenshots`
+                        : "Profile screenshots"}{" "}
                       <span className="text-white/30 normal-case">
                         (optional, up to {MAX_SCREENSHOTS})
                       </span>
@@ -671,7 +729,9 @@ export default function HomeClient() {
                       >
                         {compressing
                           ? "Compressing..."
-                          : "+ Upload their profile photos & bio"}
+                          : defaultApp
+                            ? `+ Upload their ${defaultApp} profile photos & bio`
+                            : "+ Upload their profile photos & bio"}
                       </button>
                     ) : (
                       <div className="space-y-2">
@@ -738,7 +798,11 @@ export default function HomeClient() {
                   value={opener}
                   onChange={handleChange}
                   onKeyDown={handleKeyDown}
-                  placeholder="Type your opener here..."
+                  placeholder={
+                    defaultApp
+                      ? `Type your ${defaultApp} opener here...`
+                      : "Type your opener here..."
+                  }
                   rows={5}
                   maxLength={MAX_OPENER_LENGTH}
                   className="w-full bg-transparent text-white/90 placeholder-white/25 resize-none p-4 sm:p-5 pb-3 text-base sm:text-lg focus:outline-none leading-relaxed"
@@ -752,9 +816,11 @@ export default function HomeClient() {
               <div className="h-px bg-white/10 mx-4 sm:mx-5" />
 
               <div className="flex items-center justify-between px-4 sm:px-5 py-3">
-                <span className="text-xs text-white/25 hidden sm:block">
-                  ⌘ + Enter to submit
-                </span>
+                {submitModifierKey && (
+                  <span className="text-xs text-white/25 hidden sm:[@media(hover:hover)_and_(pointer:fine)]:block">
+                    {submitModifierKey} + Enter to submit
+                  </span>
+                )}
 
                 {mode === "full" && !hasEnoughCreditsForFull ? (
                   <button

@@ -35,6 +35,12 @@ src/
 │   ├── layout.tsx                # RootLayout (ClerkProvider, TooltipProvider, SidebarProvider, MobileHeader, Blobs, AnalyticsPageview, Toaster, SITE metadata)
 │   ├── globals.css               # Tailwind v4 + семантичні токени дизайну
 │   ├── page.tsx                  # Головна (JSON-LD WebApplication+FAQPage, HomeClient, HomeSeoSection)
+│   ├── hinge-opener-checker/     # Цільова SEO-сторінка чекера під Hinge Prompts & коментарі до метчу
+│   ├── tinder-opener-checker/    # Цільова SEO-сторінка чекера під Tinder first messages & фото-гачки
+│   ├── bumble-opener-checker/    # Цільова SEO-сторінка чекера під Bumble (72h таймер, 1 opening message)
+│   ├── blog/
+│   │   ├── page.tsx              # Список статей блогу + хаб інтерактивних чекерів
+│   │   └── [slug]/page.tsx       # SSG-сторінка статті (JSON-LD Article+BreadcrumbList, 2/10→9/10, mid/end CTA)
 │   ├── explore/page.tsx          # Top Openers (auth + is_premium, score >= 7, пагінація)
 │   ├── saved/
 │   │   ├── page.tsx              # Мої збережені та закладки (вкладки, пошук, сортування, пагінація)
@@ -75,7 +81,9 @@ src/
 │   ├── image-compression.ts      # Клієнтське стиснення скріншотів (<= 1024px JPEG)
 │   ├── paddle-client.ts          # Lazy-завантаження Paddle.js v2 і відкриття Overlay Checkout
 │   ├── ratelimit.ts              # Upstash Redis rate limiter + IP extraction
-│   ├── seo.ts                    # HOME_FAQ_ITEMS, JSON-LD білдер (WebApplication + FAQPage)
+│   ├── app-pages.ts              # Типізовані SEO-конфіги сторінок додатків (Hinge, Tinder, Bumble)
+│   ├── blog.ts                   # Статичний контент і хелпери SEO-блогу (каденція 1 стаття/тиждень)
+│   ├── seo.ts                    # HOME_FAQ_ITEMS, JSON-LD білдери (Home, AppPage, BlogPost)
 │   ├── site.ts                   # Єдине джерело бренду (Check My Opener), email, canonical helper, isNonIndexableHost
 │   ├── supabase.ts               # Публічний клієнт Supabase
 │   ├── supabase-server.ts        # Серверний клієнт Supabase (Service Role)
@@ -88,8 +96,9 @@ src/
 │   ├── MobileHeader.tsx          # Sticky мобільна шапка (md:hidden): SidebarTrigger + SITE_NAME + статус Flames / Buy Flames
 │   ├── Blobs.tsx                 # Фіксовані (fixed inset-0) фонові декоративні градієнти та SVG noise
 │   ├── DatingAppIcon.tsx         # Монохромні filled SVG-іконки (Tinder, Hinge, Bumble, OkCupid, Other)
-│   ├── HomeClient.tsx            # Основний флоу оцінки, скріншотів, improve, save/share
-│   ├── HomeSeoSection.tsx        # Серверний SEO-блок below the fold (How it works, Supported apps, FAQ)
+│   ├── HomeClient.tsx            # Основний флоу оцінки, скріншотів, improve, save/share (+ опціональні пропси додатків)
+│   ├── HomeSeoSection.tsx        # Серверний SEO-блок головної below the fold (How it works, Supported apps links, FAQ)
+│   ├── AppSeoSection.tsx         # Серверний SEO-блок сторінок додатків (хлібні крихти, правила, 2/10→9/10, FAQ, перелінковка)
 │   ├── PricingClient.tsx         # Сторінка тарифів
 │   ├── BuyFlamesModal.tsx        # Модалка купівлі пакетів Flames
 │   ├── ExploreUnlockPending.tsx  # Стан очікування + polling /api/me на /explore?success=true до приходу Paddle webhook

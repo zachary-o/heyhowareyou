@@ -90,7 +90,17 @@ describe("robots()", () => {
     expect(result).toEqual({
       rules: {
         userAgent: "*",
-        allow: ["/", "/pricing", "/tips", "/privacy", "/terms-and-conditions"],
+        allow: [
+          "/",
+          "/hinge-opener-checker",
+          "/tinder-opener-checker",
+          "/bumble-opener-checker",
+          "/blog",
+          "/pricing",
+          "/tips",
+          "/privacy",
+          "/terms-and-conditions",
+        ],
         disallow: ["/saved", "/explore", "/sign-in", "/api/"],
       },
       sitemap: "https://checkmyopener.com/sitemap.xml",
@@ -106,7 +116,17 @@ describe("robots()", () => {
     expect(result.sitemap).toBeUndefined();
     expect(result.rules).toEqual({
       userAgent: "*",
-      allow: ["/", "/pricing", "/tips", "/privacy", "/terms-and-conditions"],
+      allow: [
+        "/",
+        "/hinge-opener-checker",
+        "/tinder-opener-checker",
+        "/bumble-opener-checker",
+        "/blog",
+        "/pricing",
+        "/tips",
+        "/privacy",
+        "/terms-and-conditions",
+      ],
       disallow: ["/saved", "/explore", "/sign-in", "/api/"],
     });
   });

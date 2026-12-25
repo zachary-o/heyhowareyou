@@ -1,0 +1,314 @@
+import { FULL_CONTEXT_COST, MAX_SCREENSHOTS } from "@/consts";
+import { APP_PAGE_CONFIGS, type AppPageSlug } from "@/lib/app-pages";
+import type { FaqItem } from "@/lib/seo";
+import type { DatingApp } from "@/types";
+
+export const BLOG_INDEX_TITLE = "Dating Opener Guides & Scored Examples";
+export const BLOG_INDEX_DESCRIPTION =
+  "Practical guides for Tinder, Hinge, and Bumble first messages — real 2/10 vs. 9/10 scored opener breakdowns, photo hooks for blank bios, and current app rules.";
+
+export type BlogComparisonItem = {
+  context: string;
+  weakOpener: string;
+  weakScore: number;
+  strongOpener: string;
+  strongScore: number;
+  whyItWorks: string;
+};
+
+export type BlogScoredExample = {
+  label?: string;
+  opener: string;
+  score: number;
+  note: string;
+};
+
+export type BlogCtaBlock = {
+  heading: string;
+  description: string;
+  buttonLabel: string;
+};
+
+export type BlogSection = {
+  id: string;
+  heading: string;
+  paragraphs: readonly string[];
+  bullets?: readonly { lead: string; body: string }[];
+  comparisons?: readonly BlogComparisonItem[];
+  scoredExamples?: readonly BlogScoredExample[];
+  callout?: {
+    label: string;
+    text: string;
+  };
+};
+
+export type BlogPost = {
+  slug: string;
+  metaTitle: string;
+  metaDescription: string;
+  title: string;
+  excerpt: string;
+  publishedAt: string;
+  updatedAt: string;
+  readingTimeMinutes: number;
+  categoryLabel: string;
+  appTag?: DatingApp;
+  relatedAppSlug?: AppPageSlug;
+  midCta: BlogCtaBlock;
+  endCta: BlogCtaBlock;
+  sections: readonly BlogSection[];
+  faq?: readonly FaqItem[];
+};
+
+export const BLOG_POSTS: readonly BlogPost[] = [
+  {
+    slug: "bumble-first-message-examples",
+    metaTitle: "Bumble First Message Examples (72h Rule)",
+    metaDescription:
+      "Anyone can message first on Bumble now, and you only get one shot on a 72-hour clock. See real Bumble first message examples scored 2/10 to 9/10.",
+    title:
+      "Bumble First Message Examples That Actually Get Replies (Under the 72-Hour Rule)",
+    excerpt:
+      "Most Bumble advice online is still stuck in 2023. Anyone can message first now, Opening Moves are gone, and you get one shot on a 72-hour timer — here is what actually gets an answer.",
+    publishedAt: "2026-12-25",
+    updatedAt: "2026-12-25",
+    readingTimeMinutes: 6,
+    categoryLabel: "Bumble Guide",
+    appTag: "Bumble",
+    relatedAppSlug: "bumble-opener-checker",
+    midCta: {
+      heading: "Got a Bumble opener sitting in your text box?",
+      description:
+        "You only get one message before the chat unlocks. Score your draft 1–10 for free before you spend it.",
+      buttonLabel: "Check my Bumble opener →",
+    },
+    endCta: {
+      heading: "Test your Bumble first message before you hit send",
+      description: `Free 1–10 score for any draft — or upload up to ${MAX_SCREENSHOTS} Bumble screenshots in Full Context (${FULL_CONTEXT_COST} Flames) for tailored rewrites.`,
+      buttonLabel: "Open Bumble Opener Checker →",
+    },
+    sections: [
+      {
+        id: "new-bumble-rules",
+        heading: "How Bumble's 72-Hour & One-Message Rules Change Your Opener",
+        paragraphs: [
+          "If you search for Bumble opener advice right now, half the articles still tell women how to beat a 24-hour clock or tell men how to reply to Opening Moves. None of that is how Bumble works anymore.",
+          "Bumble dropped the women-message-first rule and retired Opening Moves altogether. Now either person in a match can talk first — and you both get 72 hours (three full days) instead of 24. Once someone sends an opener, the other person gets a fresh 72-hour window to write back.",
+          "Here is the catch people miss: you each get one opening message. Until your match replies, the chat stays locked against follow-ups. You cannot send a quick \"hey\" and then rescue it ten minutes later with an actual joke — and if you type \"hi\" or \"hey,\" Bumble literally pops up a nudge telling you to try harder.",
+        ],
+        bullets: [
+          {
+            lead: "Either person can go first:",
+            body: "Guys waiting around out of old habit are losing matches to people who just say something normal and fun within the first few hours.",
+          },
+          {
+            lead: "No double-text safety net:",
+            body: "Your first line has to carry the hook by itself. If it leaves them nothing easy to reply to, your thread quietly expires three days later.",
+          },
+          {
+            lead: "Easy beats clever:",
+            body: "A 9/10 Bumble opener doesn't look like stand-up comedy. It notices one real detail on their profile and gives them a five-second question to answer.",
+          },
+        ],
+      },
+      {
+        id: "weak-vs-strong-breakdowns",
+        heading:
+          "Why Most Bumble First Messages Die (2/10 vs. 9/10 Breakdowns)",
+        paragraphs: [
+          "A dead opener usually makes one of two mistakes: it gives the other person zero material to work with (\"hey how's your week\"), or it asks an HR-style question they don't feel like typing out on their phone between errands.",
+          "Compare how small tweaks turn a forgettable message into an easy reply — whether you're messaging a guy or a girl first.",
+        ],
+        comparisons: [
+          {
+            context:
+              'Her profile: Photo holding an iced matcha at an airport gate + Bio: "chronically early to flights"',
+            weakOpener: "Haha I get to the airport early too! Where were you flying?",
+            weakScore: 4,
+            strongOpener:
+              "Define \"chronically early\" — are we talking 2 hours with an iced matcha or sitting at the gate before the crew even shows up?",
+            strongScore: 9,
+            whyItWorks:
+              "Skips the boring travel-itinerary question and teases the exact phrase she wrote, giving her two funny extremes to pick from.",
+          },
+          {
+            context:
+              "His profile: Golden retriever in the front seat + photo burning pancakes on a camping stove",
+            weakOpener: "Hey! Cute dog 😊 how's your Sunday going?",
+            weakScore: 2,
+            strongOpener:
+              "Be honest, did your dog eat those burnt camp pancakes out of loyalty or did even he refuse?",
+            strongScore: 9,
+            whyItWorks:
+              "Every match compliments the dog. Connecting the dog to his funniest photo immediately sets up light banter.",
+          },
+          {
+            context:
+              'Her profile: Interest tags "Thrifting", "spicy margaritas", "indie gigs" · No written bio',
+            weakOpener: "Hey gorgeous, love your vibe! What kind of music are you into?",
+            weakScore: 3,
+            strongOpener:
+              "Quick tie-breaker based on your tags: Saturday afternoon thrift haul or front row at a tiny loud gig?",
+            strongScore: 8,
+            whyItWorks:
+              "\"What music are you into?\" feels like a pop quiz. An either/or choice built from her own tags takes four words to answer.",
+          },
+          {
+            context:
+              'His profile: Bio says "will out-cook any Italian spot in town"',
+            weakOpener: "Ooh bold claim! What do you like to cook?",
+            weakScore: 4,
+            strongOpener:
+              "Big claim in your bio — if I show up with wine, what pasta dish are you putting your reputation on?",
+            strongScore: 9,
+            whyItWorks:
+              "Confident, slightly flirty, and lets him brag about his signature dish while casually planting the idea of a date.",
+          },
+        ],
+      },
+      {
+        id: "copy-ready-bumble-openers",
+        heading:
+          "8 Bumble Openers You Can Adapt Today (Scored 4/10 to 9/10)",
+        paragraphs: [
+          "Don't copy-paste a line that has nothing to do with their profile — anyone who dates regularly can smell a recycled template in half a second. Instead, grab the structure that fits what you see on their card and swap in one real detail.",
+          "Notice the two 4/10 traps mixed in below so you can spot why \"polite\" openers often stall out.",
+        ],
+        scoredExamples: [
+          {
+            label: "For a travel or beach photo",
+            opener:
+              "Wait, I recognize that coastline — Amalfi or did I just embarrass myself in geography?",
+            score: 8,
+            note: "People love correcting a confident guess almost as much as confirming a right one. Either way, they reply.",
+          },
+          {
+            label: "The polite interview trap (avoid)",
+            opener:
+              "Love your travel photos! What's your favorite place you've ever visited?",
+            score: 4,
+            note: "Sounds friendly, but picking one favorite trip out of their whole life takes too much effort for a first text.",
+          },
+          {
+            label: "For a foodie or coffee photo",
+            opener:
+              "Serious neighborhood test: if we only get one coffee spot within walking distance, where are you taking me?",
+            score: 8,
+            note: "Local, specific, and naturally steers the chat toward meeting up without sounding pushy.",
+          },
+          {
+            label: "For a pet photo (cat or dog)",
+            opener:
+              "Important logistics question: does your cat have veto power over Bumble matches, and how hard is she to bribe?",
+            score: 9,
+            note: "Playful framing that beats \"cute cat!\" ten times out of ten.",
+          },
+          {
+            label: "When their profile is almost empty",
+            opener:
+              "You gave me zero bio to work with, so I'm guessing based on photo #2 alone: spontaneous weekend trip person or stay-in-till-noon person?",
+            score: 8,
+            note: "Acknowledges the sparse bio lightly without sounding annoyed, then hands them an easy binary choice.",
+          },
+          {
+            label: "The generic weekend trap (avoid)",
+            opener: "Hey! Glad we matched — any fun plans for the weekend?",
+            score: 3,
+            note: "They already got this exact sentence from four other people on Friday afternoon.",
+          },
+          {
+            label: "Warm & direct (zero games)",
+            opener:
+              "I'll skip trying to invent a clever pickup line — you look genuinely fun to be around. Best highlight of your week so far?",
+            score: 8,
+            note: "Sincere confidence still works when it sounds relaxed and human rather than rehearsed.",
+          },
+          {
+            label: "Playful win-win bet",
+            opener:
+              "If I guess your go-to karaoke song in two tries, first round of drinks is on you. Deal?",
+            score: 9,
+            note: "High energy, short enough to read on a lock-screen preview, and hard not to answer.",
+          },
+        ],
+        callout: {
+          label: "Quick self-check",
+          text: "Read your draft out loud before sending. If the easiest honest reply to your message is just \"thanks\" or \"good, you?\", rewrite the ending into an either/or choice.",
+        },
+      },
+      {
+        id: "mistakes-that-waste-your-one-message",
+        heading: "3 Habits That Quietly Waste Your 72-Hour Window",
+        paragraphs: [
+          "Having three days instead of 24 hours took away the old panic on Bumble, which is nice — except it created a new problem: people procrastinate until match excitement goes completely cold.",
+        ],
+        bullets: [
+          {
+            lead: "Waiting two days to look \"unbothered\":",
+            body: "By hour 55, they barely remember swiping right. Sending a relaxed opener the same evening you match converts far better than playing hard to get.",
+          },
+          {
+            lead: "Sending a pure physical compliment:",
+            body: "\"You're stunning\" puts them in an awkward spot where anything beyond \"thank you!\" feels forced. Pair attraction with a real question.",
+          },
+          {
+            lead: "Writing a five-sentence paragraph:",
+            body: "Remember that Bumble locks you to one message until they answer, so some people overcompensate and cram three topics into one wall of text. Keep it to one hook and two sentences max.",
+          },
+        ],
+      },
+    ],
+    faq: [
+      {
+        question: "Should guys message first on Bumble or wait for her?",
+        answer:
+          "Message first. Now that Bumble lets either person open the chat, plenty of women assume a guy who sits silent for two days just isn't that interested. If you matched and you already see a good detail on her profile, send the opener while the match is fresh.",
+      },
+      {
+        question:
+          "Can you send a second message on Bumble if they haven't replied yet?",
+        answer:
+          "No — Bumble gives each person one opening message, and the input box stays locked against follow-up texts until your match replies. Once both people have spoken, the chat opens into a normal back-and-forth thread.",
+      },
+      {
+        question:
+          "What is the best Bumble first message when their bio is blank?",
+        answer: `Zoom in on one detail in their photos — a drink on the table, a dog leash, a concert wristband, or the backdrop of photo #3 — and make a light either/or guess about it. You can also upload up to ${MAX_SCREENSHOTS} profile screenshots in Check My Opener's Full Context mode to pull specific photo hooks automatically.`,
+      },
+    ],
+  },
+];
+
+/**
+ * Returns all published blog posts in display order (newest first).
+ */
+export function getAllBlogPosts(): readonly BlogPost[] {
+  return BLOG_POSTS;
+}
+
+/**
+ * Finds a single blog post by its URL slug.
+ */
+export function getBlogPostBySlug(slug: string): BlogPost | undefined {
+  return BLOG_POSTS.find((post) => post.slug === slug);
+}
+
+/**
+ * Returns blog posts associated with a specific app checker page.
+ */
+export function getBlogPostsForApp(appSlug: AppPageSlug): BlogPost[] {
+  return BLOG_POSTS.filter((post) => post.relatedAppSlug === appSlug);
+}
+
+/**
+ * Resolves the primary checker CTA destination for a blog post
+ * (either its dedicated app checker or the universal homepage checker).
+ */
+export function getBlogPostCheckerPath(
+  post: Pick<BlogPost, "relatedAppSlug">
+): string {
+  if (post.relatedAppSlug) {
+    return APP_PAGE_CONFIGS[post.relatedAppSlug].path;
+  }
+  return "/";
+}

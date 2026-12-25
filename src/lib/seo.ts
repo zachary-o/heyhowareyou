@@ -6,6 +6,8 @@ import {
   MAX_SCREENSHOTS,
   MIN_PUBLIC_SCORE,
 } from "@/consts";
+import type { AppPageConfig } from "@/lib/app-pages";
+import type { BlogPost } from "@/lib/blog";
 import { SITE_DESCRIPTION, SITE_NAME, getSiteUrl } from "@/lib/site";
 
 export type FaqItem = {
@@ -42,10 +44,8 @@ function parseUsdPrice(price: string): string {
   return price.replace(/[^0-9.]/g, "");
 }
 
-export function buildHomeJsonLd() {
-  const siteUrl = getSiteUrl();
-
-  const paidOffers = FLAME_PACKS.map((pack) => ({
+function buildPaidOffers(siteUrl: string) {
+  return FLAME_PACKS.map((pack) => ({
     "@type": "Offer",
     name: pack.label,
     price: parseUsdPrice(pack.price),
@@ -53,6 +53,21 @@ export function buildHomeJsonLd() {
     url: `${siteUrl}/pricing`,
     availability: "https://schema.org/InStock",
   }));
+}
+
+function buildFaqMainEntity(items: readonly FaqItem[]) {
+  return items.map((item) => ({
+    "@type": "Question",
+    name: item.question,
+    acceptedAnswer: {
+      "@type": "Answer",
+      text: item.answer,
+    },
+  }));
+}
+
+export function buildHomeJsonLd() {
+  const siteUrl = getSiteUrl();
 
   return {
     "@context": "https://schema.org",
@@ -75,21 +90,135 @@ export function buildHomeJsonLd() {
             url: siteUrl,
             availability: "https://schema.org/InStock",
           },
-          ...paidOffers,
+          ...buildPaidOffers(siteUrl),
         ],
       },
       {
         "@type": "FAQPage",
-        mainEntity: HOME_FAQ_ITEMS.map((item) => ({
-          "@type": "Question",
-          name: item.question,
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: item.answer,
-          },
-        })),
+        mainEntity: buildFaqMainEntity(HOME_FAQ_ITEMS),
       },
     ],
+  };
+}
+
+export function buildAppPageJsonLd(config: AppPageConfig) {
+  const siteUrl = getSiteUrl();
+  const pageUrl = `${siteUrl}${config.path}`;
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        name: `${config.heading} — ${SITE_NAME}`,
+        url: pageUrl,
+        description: config.metaDescription,
+        applicationCategory: "LifestyleApplication",
+        operatingSystem: "Any",
+        browserRequirements: "Requires JavaScript",
+        isAccessibleForFree: true,
+        featureList: [...config.featureList],
+        offers: [
+          {
+            "@type": "Offer",
+            name: `Free ${config.app} Opener Rating`,
+            price: "0",
+            priceCurrency: "USD",
+            url: pageUrl,
+            availability: "https://schema.org/InStock",
+          },
+          ...buildPaidOffers(siteUrl),
+        ],
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: SITE_NAME,
+            item: siteUrl,
+          },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: config.heading,
+            item: pageUrl,
+          },
+        ],
+      },
+      {
+        "@type": "FAQPage",
+        mainEntity: buildFaqMainEntity(config.faq),
+      },
+    ],
+  };
+}
+
+export function buildBlogPostJsonLd(post: BlogPost) {
+  const siteUrl = getSiteUrl();
+  const pageUrl = `${siteUrl}/blog/${post.slug}`;
+
+  const graph: Record<string, unknown>[] = [
+    {
+      "@type": "Article",
+      headline: post.title,
+      description: post.metaDescription,
+      url: pageUrl,
+      image: `${siteUrl}/opengraph-image`,
+      datePublished: post.publishedAt,
+      dateModified: post.updatedAt,
+      isAccessibleForFree: true,
+      mainEntityOfPage: {
+        "@type": "WebPage",
+        "@id": pageUrl,
+      },
+      author: {
+        "@type": "Organization",
+        name: SITE_NAME,
+        url: siteUrl,
+      },
+      publisher: {
+        "@type": "Organization",
+        name: SITE_NAME,
+        url: siteUrl,
+      },
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: SITE_NAME,
+          item: siteUrl,
+        },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: "Blog",
+          item: `${siteUrl}/blog`,
+        },
+        {
+          "@type": "ListItem",
+          position: 3,
+          name: post.title,
+          item: pageUrl,
+        },
+      ],
+    },
+  ];
+
+  if (post.faq && post.faq.length > 0) {
+    graph.push({
+      "@type": "FAQPage",
+      mainEntity: buildFaqMainEntity(post.faq),
+    });
+  }
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": graph,
   };
 }
 

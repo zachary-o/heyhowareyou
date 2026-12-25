@@ -3,6 +3,7 @@ import {
   MAX_SCREENSHOTS,
   MIN_PUBLIC_SCORE,
 } from "@/consts";
+import { getAppPagePath } from "@/lib/app-pages";
 import { HOME_FAQ_ITEMS } from "@/lib/seo";
 import { SITE_NAME } from "@/lib/site";
 import { ChevronDown } from "lucide-react";
@@ -81,20 +82,41 @@ export default function HomeSeoSection() {
         </h2>
         <p className="text-xs sm:text-sm text-white/50 leading-relaxed mb-4">
           A great Hinge prompt reply reads differently from a playful Tinder
-          opener or a confident Bumble first move. Select your app in Full
-          Context mode so the AI scores and rewrites with the right tone.
+          opener or a single-shot Bumble opening message. Open a dedicated app
+          checker below or select your app in Full Context mode so the AI scores
+          and rewrites with the right tone.
         </p>
 
         <div className="flex flex-wrap gap-2">
-          {FEATURED_APPS.map((app) => (
-            <span
-              key={app}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/10 bg-white/5 text-xs font-medium text-white/75"
-            >
-              <DatingAppIcon app={app} />
-              {app}
-            </span>
-          ))}
+          {FEATURED_APPS.map((app) => {
+            const appPath = getAppPagePath(app);
+
+            if (appPath) {
+              return (
+                <Link
+                  key={app}
+                  href={appPath}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/10 bg-white/5 hover:border-white/25 hover:bg-white/10 text-xs font-medium text-white/80 hover:text-white transition-all"
+                >
+                  <DatingAppIcon app={app} />
+                  <span>{app} Opener Checker</span>
+                  <span aria-hidden="true" className="text-white/40">
+                    →
+                  </span>
+                </Link>
+              );
+            }
+
+            return (
+              <span
+                key={app}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/10 bg-white/5 text-xs font-medium text-white/65"
+              >
+                <DatingAppIcon app={app} />
+                {app}
+              </span>
+            );
+          })}
         </div>
 
         <p className="mt-4 text-[11px] text-white/25">
@@ -136,6 +158,12 @@ export default function HomeSeoSection() {
         </div>
 
         <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-white/45">
+          <Link
+            href="/blog"
+            className="hover:text-white/80 transition-colors"
+          >
+            Read dating opener guides →
+          </Link>
           <Link
             href="/tips"
             className="hover:text-white/80 transition-colors"

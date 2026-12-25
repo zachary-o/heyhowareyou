@@ -1,3 +1,4 @@
+import { APP_PAGES_LIST } from "@/lib/app-pages";
 import { getSiteHost, getSiteUrl, isNonIndexableHost } from "@/lib/site";
 import { MetadataRoute } from "next";
 import { headers } from "next/headers";
@@ -23,7 +24,15 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
   return {
     rules: {
       userAgent: "*",
-      allow: ["/", "/pricing", "/tips", "/privacy", "/terms-and-conditions"],
+      allow: [
+        "/",
+        ...APP_PAGES_LIST.map((page) => page.path),
+        "/blog",
+        "/pricing",
+        "/tips",
+        "/privacy",
+        "/terms-and-conditions",
+      ],
       disallow: ["/saved", "/explore", "/sign-in", "/api/"],
     },
     ...(isNonIndexableHost(siteHost)
