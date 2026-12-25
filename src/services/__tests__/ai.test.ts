@@ -277,7 +277,7 @@ describe("rateOpenerWithAI", () => {
 });
 
 describe("improveOpenerWithAI", () => {
-  it("calls Groq and parses { variants } when screenshots are omitted or empty", async () => {
+  it("calls the paid multimodal provider (OpenRouter) and parses { variants } even when screenshots are omitted", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
       createJsonResponse({
         choices: [
@@ -314,13 +314,14 @@ describe("improveOpenerWithAI", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe("https://api.groq.com/openai/v1/chat/completions");
+    expect(url).toBe("https://openrouter.ai/api/v1/chat/completions");
     const headers = new Headers(init?.headers);
-    expect(headers.get("authorization")).toBe("Bearer groq-test-key");
+    expect(headers.get("authorization")).toBe("Bearer openrouter-test-key");
+    expect(headers.get("http-referer")).toBe("https://heyhowareyou.app");
+    expect(headers.get("x-title")).toBe("Check My Opener");
 
     const body = getRequestJsonBody(fetchMock);
-    expect(body.model).toBe("qwen/qwen3.8-27b");
-    expect(body.response_format).toEqual({ type: "json_object" });
+    expect(body.model).toBe("google/gemini-2.0-flash-001");
 
     const messages = body.messages as Array<{ role: string; content: unknown }>;
     expect(String(messages[0]?.content)).toContain("APP CONTEXT");
@@ -413,7 +414,7 @@ describe("improveOpenerWithAI", () => {
         env: BASE_ENV,
         fetchImpl: httpErrorFetch,
       })
-    ).rejects.toThrow(/502|Bad gateway|groq/i);
+    ).rejects.toThrow(/502|Bad gateway|openrouter/i);
 
     const emptyVariantsFetch = vi.fn<typeof fetch>().mockResolvedValueOnce(
       createJsonResponse({

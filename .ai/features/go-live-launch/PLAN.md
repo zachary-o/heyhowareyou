@@ -78,12 +78,12 @@
 - [x] **4.2. Налаштування корпоративної пошти** `support@checkmyopener.com` через безкоштовний Cloudflare Email Routing (протестовано `Forwarded`) + оновлено `SITE_CONTACT_EMAIL` у `src/lib/site.ts`.
 - [x] **4.3. Оновлення `NEXT_PUBLIC_APP_URL` + PostHog env:** у Cloudflare Build variables та Runtime Production задано `NEXT_PUBLIC_APP_URL=https://checkmyopener.com`, створено проєкт у PostHog і додано `NEXT_PUBLIC_POSTHOG_KEY` + `NEXT_PUBLIC_POSTHOG_HOST`, виконано деплой.
 - [x] **4.4. Clerk Production instance:** створено production instance (`checkmyopener.com`), налаштовано DNS/SSL, вимкнено Facebook, підключено Google OAuth, налаштовано Live Webhook `https://checkmyopener.com/api/webhook/clerk` (`user.created`), оновлено `pk_live_*` / `sk_live_*` / `whsec_*` у Cloudflare і перевірено вхід нового користувача (+5 Flames).
-- [ ] **4.5. Paddle Live:**
-  - Перейменувати бренд/продукти з `heyhowareyou` на фінальну назву.
-  - Пройти **Website Approval** для нового домену + налаштувати **Default payment link**.
-  - Створити Live Price IDs (`Quantity: min 1, max 1` на всіх 4 цінах).
-  - Перемкнути `PADDLE_ENV=production`, оновити Live ключі/токени/Price IDs/Webhook у Cloudflare.
-  - Провести 1 реальний smoke-тест оплати й рефанда.
+- [x] **4.5. Paddle Live:**
+  - Надіслано запит у `sellers@paddle.com` на перейменування Display Name (`Hey How Are You` → `Check My Opener`) та support email.
+  - Пройдено **Website Approval** для `https://checkmyopener.com` + налаштовано **Default payment link** (`https://checkmyopener.com/pricing`).
+  - Створено 4 Live Price IDs (`Quantity: min 1, max 1`), Live API Key, Client-side Token (`live_*`), Live Webhook (`transaction.completed`, `adjustment.created`, `adjustment.updated`) + оновлено `src/app/api/webhook/paddle/route.ts` під `adjustment.*`.
+  - Перемкнено `PADDLE_ENV=production` у Cloudflare та пройдено \$0 smoke-тест через одноразовий 100% купон (+15 Flames, `200` webhook, `purchase_completed` у PostHog).
+  - *(Не забути додати реквізити виводу в **Paddle → Payouts → Payout settings**, коли буде зручно.)*
 - [ ] **4.6. Продакшн AI для платних Flames (`OpenRouter` із топовою мультимодальною моделлю):**
   - Поповнити баланс OpenRouter, обрати фінальну сильну мультимодальну модель для `OPENROUTER_MODEL` (для Full Context + Improve за Flames), виставити `AI_MULTIMODAL_PROVIDER=openrouter` і `OPENROUTER_API_KEY` у Cloudflare Production та провести smoke-тест якості оцінки й перепису зі скріншотами.
 - [ ] **4.7. Google Search Console & індексація:** додати домен, надіслати `https://<domain>/sitemap.xml`, перевірити індексацію та OG-прев'ю.

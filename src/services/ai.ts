@@ -1,4 +1,4 @@
-import { getSiteUrl } from "@/lib/site";
+import { SITE_NAME, getSiteUrl } from "@/lib/site";
 import {
   type ParsedRateResult,
   parseImproveResult,
@@ -17,7 +17,7 @@ const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const DEFAULT_GROQ_MODEL = "qwen/qwen3.8-27b";
 
 const OPENROUTER_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
-const DEFAULT_OPENROUTER_MODEL = "google/gemini-2.0-flash-001";
+const DEFAULT_OPENROUTER_MODEL = "anthropic/claude-sonnet-4.5";
 
 const GEMINI_ENDPOINT_BASE =
   "https://generativelanguage.googleapis.com/v1beta/models";
@@ -333,6 +333,7 @@ async function requestChatCompletion(
     const appUrl =
       resolveEnvValue(env?.appUrl, "NEXT_PUBLIC_APP_URL") ?? getSiteUrl();
     headers["HTTP-Referer"] = appUrl;
+    headers["X-Title"] = SITE_NAME;
   }
 
   const requestBody: Record<string, unknown> = {
@@ -443,7 +444,8 @@ export async function rateOpenerWithAI(
 }
 
 /**
- * Generates 2-3 improved opener variants using Groq (text-only) or OpenRouter/Gemini (when screenshots are attached).
+ * Generates 2-3 improved opener variants using the paid premium AI provider (OpenRouter/Gemini),
+ * with optional dating app and profile screenshot context.
  */
 export async function improveOpenerWithAI(
   params: ImproveOpenerParams
@@ -463,7 +465,7 @@ export async function improveOpenerWithAI(
 
   const userText = `Original opener: ${opener}\nFeedback: ${feedback}`;
   const rawContent = await requestChatCompletion({
-    useMultimodal: hasScreenshots,
+    useMultimodal: true,
     systemPrompt,
     userText,
     screenshots: hasScreenshots ? screenshots : undefined,
