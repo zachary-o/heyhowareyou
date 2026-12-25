@@ -1,6 +1,6 @@
 # SEO Growth Plan: App Tool Pages, `/blog` & Backlinks (`Check My Opener`)
 
-> **Статус:** Заплановано (наступний етап після успішного Go-Live `https://checkmyopener.com`).  
+> **Статус:** **LIVE IN PRODUCTION** (Фази 1, 2.1–2.2, стаття Тижня 1, 3.1 та Фаза 4 вже в проді; триває щотижнева публікація статей 2.3 та подача в каталоги 3.2).  
 > **Контекст перед стартом:** у новому чаті спочатку прочитати `AGENTS.md`, `.ai/ArchitectureMap.md`, `.ai/DesignSystem.md` та цей файл.  
 > **Порядок виконання:** суворо покроково — **ОДИН КРОК ЗА РАЗ**. Пам'ятати правило `AGENTS.md`: `npm run dev`, `git` та деплой запускає тільки користувач; агент запускає `npx tsc --noEmit`, `npm run lint`, `npm test`.
 
@@ -55,7 +55,7 @@
   - [ ] **Тиждень 2 (`2027-01-01`):** `/blog/what-to-say-instead-of-hey-on-tinder` — *What to Say Instead of "Hey" on Tinder: 12 Openers Scored 2/10 to 9/10* (лінкує на `/tinder-opener-checker`).
   - [ ] **Тиждень 3 (`2027-01-08`):** `/blog/best-hinge-openers-that-actually-get-replies` — *Best Hinge Openers for Prompts & Photos (With Real 8+/10 Examples)* (лінкує на `/hinge-opener-checker`).
   - [ ] **Тиждень 4 (`2027-01-15`):** `/blog/how-to-start-a-conversation-with-no-bio` — *What to Message When Their Profile Has No Bio (Photo Hook Guide)* (лінкує на `/` і нативно показує цінність режиму `Full Context` по скріншотах).
-- [ ] **2.4. Фінальна перевірка, деплой та індексація в Google Search Console:**
+- [x] **2.4. Фінальна перевірка, деплой та індексація в Google Search Console:**
   - Прогнати `npx tsc --noEmit`, `npm run lint`, `npm test`.
   - Після деплою користувачем — перевірити оновлений `https://checkmyopener.com/sitemap.xml` і запросити індексацію нових ключових URL у Google Search Console.
 
@@ -78,5 +78,5 @@
   - Створити системного автора-куратора в `public.users` (`id = 'system_curated'`, `credits = 0`, `is_premium = false`), щоб усі реальні користувачі (включно з власником акаунту) бачили картки без бейджа `yours` і могли повноцінно додавати їх у закладки (`/saved?tab=bookmarked`).
   - Додано **29 затверджених універсальних plug-and-play опенерів** (`7/10–9/10`, `is_public = true`, без прив'язки до специфічних деталей профілю чи `[name]`, рознесені по `created_at` на 2 сторінки `/explore`).
   - Захищено від дублів (`where not exists` + детерміновані `uuid` + `on conflict do nothing`) та покрито тестом цілісності `seed-top-openers.test.ts`.
-- [ ] **4.2. Застосування в проді та перевірка `/explore`:**
+- [x] **4.2. Застосування в проді та перевірка `/explore`:**
   - Накотити міграцію в Supabase (`npm run db:push` або через SQL Editor користувачем) і перевірити відображення сторінок `/explore`, `/explore?page=2` та роботу кнопки закладки (`Save` → `/saved?tab=bookmarked`).

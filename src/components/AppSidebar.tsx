@@ -195,6 +195,7 @@ export function AppSidebar({
           <SignInButton mode="modal">
             <button
               type="button"
+              onClick={handleNavigate}
               aria-label="Sign in"
               className="w-full h-9 flex items-center justify-start gap-1 text-xs text-white/50 hover:text-white/85 transition-[width,background-color,border-color,color] duration-300 ease-[cubic-bezier(0.2,0,0,1)] p-0 pr-3 rounded-xl border border-white/10 hover:bg-white/5 cursor-pointer overflow-hidden group-data-[collapsible=icon]:w-9 group-data-[collapsible=icon]:pr-0 group-data-[collapsible=icon]:border-transparent"
             >
