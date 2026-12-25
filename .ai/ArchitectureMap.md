@@ -1,6 +1,6 @@
-# Architecture Map (Rate My Opener / `heyhowareyou`)
+# Architecture Map (Check My Opener / `heyhowareyou`)
 
-> Статус: Актуальна архітектура (оновлено після завершення `production-hardening`, `saved-management` та першого деплою на Cloudflare Workers).
+> Статус: **LIVE IN PRODUCTION** (`https://checkmyopener.com`, оновлено після завершення Go-Live Фаз 1–4).
 
 ## 1. Загальний огляд та стек
 - **Фреймворк:** Next.js `16.2.1` (App Router, React `19.2.3`, TypeScript `5` у `strict` режимі).
@@ -11,11 +11,12 @@
   - `supabase/migrations/0001_initial_schema.sql` — ідемпотентна SQL-міграція таблиць, RLS та атомарних RPC.
 - **Rate Limiting:** Upstash Redis (`@upstash/ratelimit`, `@upstash/redis`) — sliding window (`10/1h` для гостей по IP, `30/1h` для авторизованих, fail-closed у `production`).
 - **AI-провайдери:**
-  - **Groq API** (`process.env.GROQ_MODEL`, напр. `qwen/qwen3.8-27b`) — для `basic` оцінки (`/api/rate`) та текстового переписування (`/api/improve`).
-  - **Google Gemini API** (`gemini-2.5-flash` через `GEMINI_API_KEY` + `AI_MULTIMODAL_PROVIDER=gemini` зі строгою `responseSchema`) або **OpenRouter API** (`process.env.OPENROUTER_MODEL`) — мультимодальний аналіз (`text` + до 3 стиснених зображень) для `full` оцінки та контекстного `improve`.
-  - **Dev Mock (`AI_MOCK=true`)** — режим розробки без реальних викликів AI API.
-- **Платежі:** Paddle Billing v2 API (`/transactions` + Paddle.js v2 Overlay через `src/lib/paddle-client.ts`, вебхуки `transaction.completed` із підтримкою `quantity` та `transaction.adjusted` із constant-time HMAC SHA-256, timestamp replay check та idempotency через `processed_transactions`).
-- **Деплой:** Cloudflare Workers через `@opennextjs/cloudflare`, `open-next.config.ts` та `wrangler.toml` (`ratemyopener`, `compatibility_date = "2025-05-05"`, `nodejs_compat`, `nodejs_compat_populate_process_env`, `global_fetch_strictly_public`, `keep_vars = true`, `[observability.logs]`).
+  - **Groq API** (`process.env.GROQ_MODEL`, напр. `qwen/qwen3.8-27b`) — для безкоштовної `basic` оцінки (`/api/rate`) під Upstash Redis rate limit.
+  - **OpenRouter API** (`AI_MULTIMODAL_PROVIDER=openrouter`, `OPENROUTER_MODEL=anthropic/claude-sonnet-4.6`) або **Google Gemini API** (`gemini-2.5-flash` зі строгою `responseSchema`) — для **всіх платних дій за Flames**: `full` оцінки (3🔥, `text` + до 3 стиснених скріншотів) та `improve` (2🔥, з або без скріншотів).
+  - **Dev Mock (`AI_MOCK=true`)** — режим розробки без реальних викликів AI API (ігнорується в `production`).
+- **Платежі:** Paddle Billing v2 Live API (`PADDLE_ENV=production`, `/transactions` + Paddle.js v2 Overlay через `src/lib/paddle-client.ts`, вебхуки `transaction.completed` із підтримкою `quantity` та рефанди `adjustment.created` / `adjustment.updated` / `transaction.adjusted` із constant-time HMAC SHA-256, timestamp replay check та idempotency через `processed_transactions`).
+- **Аналітика:** Cloudflare Web Analytics (автоін'єкція на `checkmyopener.com`, 0 cookies) + PostHog cookieless HTTP Capture API (`src/lib/analytics.ts`, `$pageview` + воронка `rate_submitted`, `rate_completed`, `improve_clicked`, `opener_saved`, `opener_shared`, `checkout_started`, серверна `purchase_completed` у Paddle webhook).
+- **Деплой:** Cloudflare Workers через `@opennextjs/cloudflare`, `open-next.config.ts` та `wrangler.toml` (`ratemyopener`, кастомний домен `https://checkmyopener.com`, Cloudflare Email Routing `support@checkmyopener.com`, `compatibility_date = "2025-05-05"`, `nodejs_compat`, `nodejs_compat_populate_process_env`, `global_fetch_strictly_public`, `keep_vars = true`, `[observability.logs]`).
 - **Тестування:** Vitest (`npm test` / `vitest.config.mts`).
 
 ---
@@ -31,9 +32,9 @@ supabase/
 src/
 ├── middleware.ts                 # Clerk middleware для App Router та /api
 ├── app/
-│   ├── layout.tsx                # RootLayout (ClerkProvider, TooltipProvider, SidebarProvider, MobileHeader, Blobs, Toaster, SITE metadata)
+│   ├── layout.tsx                # RootLayout (ClerkProvider, TooltipProvider, SidebarProvider, MobileHeader, Blobs, AnalyticsPageview, Toaster, SITE metadata)
 │   ├── globals.css               # Tailwind v4 + семантичні токени дизайну
-│   ├── page.tsx                  # Головна (рендерить HomeClient)
+│   ├── page.tsx                  # Головна (JSON-LD WebApplication+FAQPage, HomeClient, HomeSeoSection)
 │   ├── explore/page.tsx          # Top Openers (auth + is_premium, score >= 7, пагінація)
 │   ├── saved/
 │   │   ├── page.tsx              # Мої збережені та закладки (вкладки, пошук, сортування, пагінація)
@@ -42,9 +43,10 @@ src/
 │   ├── tips/page.tsx             # Статична сторінка порад
 │   ├── sign-in/[[...sign-in]]/   # Clerk SignIn
 │   ├── privacy/page.tsx          # Privacy Policy
-│   ├── terms-and-conditions/     # Terms & Conditions
-│   ├── robots.ts / sitemap.ts    # SEO конфіг (через src/lib/site.ts)
-│   ├── opengraph-image.tsx       # Edge OG image
+│   ├── terms-and-conditions/     # Terms & Conditions (+ #refunds під Paddle Live)
+│   ├── robots.ts / sitemap.ts    # SEO конфіг (robots.ts автоматично блокує *.workers.dev / localhost)
+│   ├── opengraph-image.tsx       # Брендована OG-картка (1200x630 PNG)
+│   ├── apple-icon.tsx / manifest.ts # iOS touch icon (180x180) та Web App Manifest
 │   └── api/
 │       ├── __tests__/            # Інтеграційні тести API маршрутів (Vitest)
 │       ├── rate/route.ts         # POST: оцінка + rate limit + підписаний ratingToken
@@ -65,6 +67,7 @@ src/
 │   ├── ai.ts                     # Інкапсуляція Groq / Gemini / OpenRouter API та AI_MOCK викликів
 │   └── saved.ts                  # Сервіс вибірки, пошуку, сортування та пагінації /saved
 ├── lib/
+│   ├── analytics.ts              # Cookieless PostHog HTTP Capture API (клієнт + серверні події)
 │   ├── api-helpers.ts            # Спільні хелпери auth, JSON, rateLimit, credits
 │   ├── credits-events.ts         # Кастомна подія клієнта FLAMES_UPDATED_EVENT / emitFlamesUpdated
 │   ├── loading-events.ts         # Кастомні події глобального прогрес-бару start/stopGlobalLoading
@@ -72,17 +75,21 @@ src/
 │   ├── image-compression.ts      # Клієнтське стиснення скріншотів (<= 1024px JPEG)
 │   ├── paddle-client.ts          # Lazy-завантаження Paddle.js v2 і відкриття Overlay Checkout
 │   ├── ratelimit.ts              # Upstash Redis rate limiter + IP extraction
-│   ├── site.ts                   # Єдине джерело бренду, email та URL сайту
+│   ├── seo.ts                    # HOME_FAQ_ITEMS, JSON-LD білдер (WebApplication + FAQPage)
+│   ├── site.ts                   # Єдине джерело бренду (Check My Opener), email, canonical helper, isNonIndexableHost
 │   ├── supabase.ts               # Публічний клієнт Supabase
 │   ├── supabase-server.ts        # Серверний клієнт Supabase (Service Role)
 │   ├── utils.ts                  # cn() helper
 │   └── validation.ts             # Валідація DTO та безпечний парсинг JSON від LLM
 ├── components/
 │   ├── ui/                       # shadcn-примітиви
+│   ├── AnalyticsPageview.tsx     # Клієнтський трекінг $pageview у PostHog
 │   ├── AppSidebar.tsx            # Навігація (desktop collapsible="icon" із прозорим rail), баланс Flames та профіль користувача
 │   ├── MobileHeader.tsx          # Sticky мобільна шапка (md:hidden): SidebarTrigger + SITE_NAME + статус Flames / Buy Flames
 │   ├── Blobs.tsx                 # Фіксовані (fixed inset-0) фонові декоративні градієнти та SVG noise
+│   ├── DatingAppIcon.tsx         # Монохромні filled SVG-іконки (Tinder, Hinge, Bumble, OkCupid, Other)
 │   ├── HomeClient.tsx            # Основний флоу оцінки, скріншотів, improve, save/share
+│   ├── HomeSeoSection.tsx        # Серверний SEO-блок below the fold (How it works, Supported apps, FAQ)
 │   ├── PricingClient.tsx         # Сторінка тарифів
 │   ├── BuyFlamesModal.tsx        # Модалка купівлі пакетів Flames
 │   ├── ExploreUnlockPending.tsx  # Стан очікування + polling /api/me на /explore?success=true до приходу Paddle webhook
@@ -115,4 +122,4 @@ src/
 - **AI:** `GROQ_API_KEY`, `GROQ_MODEL`, `AI_MULTIMODAL_PROVIDER` (`gemini` | `openrouter`), `GEMINI_API_KEY`, `GEMINI_MODEL`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `AI_MOCK` (+ опціональні `SYSTEM_PROMPT`, `IMPROVE_PROMPT`)
 - **Security & Rate Limiting:** `RATING_SIGNING_SECRET`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`
 - **Paddle:** `PADDLE_ENV`, `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN`, `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_PRICE_TOP_OPENERS`, `PADDLE_PRICE_FLAMES_15`, `PADDLE_PRICE_FLAMES_35`, `PADDLE_PRICE_FLAMES_100`
-- **App URL:** `NEXT_PUBLIC_APP_URL`
+- **App URL & Analytics:** `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`

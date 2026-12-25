@@ -1,6 +1,6 @@
 # Go-Live Launch Plan: Brand, SEO, Analytics & Production (`Check My Opener`)
 
-> **Статус:** Фази 1, 2 і 3 завершені — переходимо до Фази 4 (Домен та перехід у Production / Live).  
+> **Статус:** **LIVE IN PRODUCTION!** 🚀 Фази 1–4 повністю завершені (`https://checkmyopener.com`). Далі за бажанням: Фаза 5 (Редизайн UI) та Фаза 6 (Пост-лонч маркетинг).  
 > **Порядок виконання:** суворо по фазах, один крок за раз.
 
 ---
@@ -72,7 +72,7 @@
 
 ---
 
-## Фаза 4. Домен та перехід у Production / Live
+## Фаза 4. Домен та перехід у Production / Live ✅
 
 - [x] **4.1. Покупка домену (Cloudflare Registrar)** + прив'язка Custom Domain `checkmyopener.com` у Worker `ratemyopener` (Production) + увімкнення **Cloudflare Web Analytics**.
 - [x] **4.2. Налаштування корпоративної пошти** `support@checkmyopener.com` через безкоштовний Cloudflare Email Routing (протестовано `Forwarded`) + оновлено `SITE_CONTACT_EMAIL` у `src/lib/site.ts`.
@@ -84,9 +84,10 @@
   - Створено 4 Live Price IDs (`Quantity: min 1, max 1`), Live API Key, Client-side Token (`live_*`), Live Webhook (`transaction.completed`, `adjustment.created`, `adjustment.updated`) + оновлено `src/app/api/webhook/paddle/route.ts` під `adjustment.*`.
   - Перемкнено `PADDLE_ENV=production` у Cloudflare та пройдено \$0 smoke-тест через одноразовий 100% купон (+15 Flames, `200` webhook, `purchase_completed` у PostHog).
   - *(Не забути додати реквізити виводу в **Paddle → Payouts → Payout settings**, коли буде зручно.)*
-- [ ] **4.6. Продакшн AI для платних Flames (`OpenRouter` із топовою мультимодальною моделлю):**
-  - Поповнити баланс OpenRouter, обрати фінальну сильну мультимодальну модель для `OPENROUTER_MODEL` (для Full Context + Improve за Flames), виставити `AI_MULTIMODAL_PROVIDER=openrouter` і `OPENROUTER_API_KEY` у Cloudflare Production та провести smoke-тест якості оцінки й перепису зі скріншотами.
-- [ ] **4.7. Google Search Console & індексація:** додати домен, надіслати `https://<domain>/sitemap.xml`, перевірити індексацію та OG-прев'ю.
+- [x] **4.6. Продакшн AI для платних Flames (`OpenRouter` із топовою мультимодальною моделлю):**
+  - Оновлено `src/services/ai.ts` (усі платні дії за Flames — `Full Context` 3🔥 та `Improve` 2🔥 — маршрутизуються через OpenRouter з `X-Title: Check My Opener`, безкоштовний `Basic` лишається на Groq із Upstash Redis rate limit).
+  - Поповнено OpenRouter, створено API-ключ із кредитним лімітом `$5`, налаштовано `AI_MULTIMODAL_PROVIDER=openrouter` та `OPENROUTER_MODEL=anthropic/claude-sonnet-4.6` у Cloudflare Production, перевірено живий тест (-5 Flames, запити в OpenRouter Activity та події в PostHog).
+- [x] **4.7. Google Search Console & індексація:** додано й верифіковано `checkmyopener.com` через Cloudflare DNS, надіслано `https://checkmyopener.com/sitemap.xml` та запрошено індексацію головної сторінки (`Indexing requested`).
 
 ---
 
