@@ -27,7 +27,8 @@ supabase/
 ├── config.jsonc                  # Конфігурація Supabase CLI
 └── migrations/
     ├── 0001_initial_schema.sql   # Таблиці, індекси, RLS та атомарні RPC
-    └── 0002_saved_openers_query.sql # Індекс та RPC пошуку/сортування закладок
+    ├── 0002_saved_openers_query.sql # Індекс та RPC пошуку/сортування закладок
+    └── 0003_seed_top_openers.sql # Ідемпотентний seed 29 універсальних Top Openers (/explore)
 
 src/
 ├── middleware.ts                 # Clerk middleware для App Router та /api

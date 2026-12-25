@@ -67,3 +67,16 @@
   - Готові англомовні тексти для копіпасту в каталоги: tagline (60 символів), short description (160 символів), full description, перелік фіч, категорії/теги.
 - [ ] **3.2. Подати `https://checkmyopener.com` у 8–10 безкоштовних каталогів:**
   - *Product Hunt*, *AlternativeTo*, *SaaSHub*, *Uneed*, *TinyLaunch*, *Fazier*, *SideProjectors*, безкоштовні AI-директорії + за бажанням *Show HN* / `r/SideProject`.
+
+---
+
+## Фаза 4. Наповнення платного розділу `Top Openers` (`/explore`) — КРИТИЧНО ПЕРЕД ПРОМО
+
+> **Чому критично:** доступ до `/explore` уже продається за реальні гроші через Paddle Live (`PADDLE_PRICE_TOP_OPENERS`). Покупець не повинен потрапити на порожній екран `🏜️ No public openers yet` (ризик розчарування та рефандів).
+
+- [x] **4.1. Підготувати ідемпотентну SQL-міграцію стартової бази (`supabase/migrations/0003_seed_top_openers.sql`):**
+  - Створити системного автора-куратора в `public.users` (`id = 'system_curated'`, `credits = 0`, `is_premium = false`), щоб усі реальні користувачі (включно з власником акаунту) бачили картки без бейджа `yours` і могли повноцінно додавати їх у закладки (`/saved?tab=bookmarked`).
+  - Додано **29 затверджених універсальних plug-and-play опенерів** (`7/10–9/10`, `is_public = true`, без прив'язки до специфічних деталей профілю чи `[name]`, рознесені по `created_at` на 2 сторінки `/explore`).
+  - Захищено від дублів (`where not exists` + детерміновані `uuid` + `on conflict do nothing`) та покрито тестом цілісності `seed-top-openers.test.ts`.
+- [ ] **4.2. Застосування в проді та перевірка `/explore`:**
+  - Накотити міграцію в Supabase (`npm run db:push` або через SQL Editor користувачем) і перевірити відображення сторінок `/explore`, `/explore?page=2` та роботу кнопки закладки (`Save` → `/saved?tab=bookmarked`).
