@@ -1,4 +1,5 @@
 import {
+  EARN_BACK_THRESHOLD,
   FLAME_PACKS,
   FULL_CONTEXT_COST,
   IMPROVE_COST,
@@ -37,6 +38,10 @@ export const HOME_FAQ_ITEMS: readonly FaqItem[] = [
     question: `What makes a dating opener score ${MIN_PUBLIC_SCORE}/10 or higher?`,
     answer:
       'Strong openers feel natural rather than scripted, reference something specific from your match\'s profile, and make it easy and fun to reply — no generic "hey" or overused pickup lines.',
+  },
+  {
+    question: "How does Publish & Earn work?",
+    answer: `When your own original opener (checked without profile screenshots) scores ${MIN_PUBLIC_SCORE}/10 or higher, you can publish it to Top Openers and earn 1 bonus Flame for every ${EARN_BACK_THRESHOLD} unique bookmarks from other members. AI-generated rewrites and screenshot-based checks save privately to your personal library.`,
   },
 ];
 

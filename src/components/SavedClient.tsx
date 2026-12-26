@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MAX_SAVED_SEARCH_LENGTH } from "@/consts";
+import { MAX_SAVED_SEARCH_LENGTH, MIN_PUBLIC_SCORE } from "@/consts";
 import { startGlobalLoading, stopGlobalLoading } from "@/lib/loading-events";
 import type { OpenerType, SavedPageData, SavedSort, SavedTab } from "@/types";
 import {
@@ -21,6 +21,7 @@ import {
   Inbox,
   Info,
   Search,
+  Sparkles,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -202,6 +203,8 @@ export default function SavedClient({ data }: { data: SavedPageData }) {
     }
   };
 
+  const isMyTab = data.tab === "my";
+  const isAiTab = data.tab === "ai";
   const isBookmarkedTab = data.tab === "bookmarked";
   const hasSearch = data.q.length > 0;
 
@@ -209,18 +212,19 @@ export default function SavedClient({ data }: { data: SavedPageData }) {
     <div className="w-full">
       <PageHeader
         title="My Openers"
-        subtitle="Manage your own openers and saved favorites from Top Openers."
+        subtitle="Manage your own openers, personal AI rewrites, and saved favorites from Top Openers."
       />
 
       {/* Tabs */}
       <div
         role="tablist"
         aria-label="Saved opener sections"
-        className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl border border-border-bubble bg-bg-subtle mb-5"
+        className="grid grid-cols-3 gap-1 sm:gap-1.5 p-1 rounded-2xl border border-border-bubble bg-bg-subtle mb-5"
       >
         {(
           [
-            { id: "my" as const, label: "My Openers", count: data.myCount },
+            { id: "my" as const, label: "My Own", count: data.myCount },
+            { id: "ai" as const, label: "AI", count: data.aiCount },
             {
               id: "bookmarked" as const,
               label: "Bookmarked",
@@ -236,7 +240,7 @@ export default function SavedClient({ data }: { data: SavedPageData }) {
               role="tab"
               aria-selected={active}
               onClick={() => handleTabChange(tabItem.id)}
-              className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 transition-all cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 transition-all cursor-pointer ${
                 active
                   ? "bg-bg-surface text-text-primary shadow-sm border border-border-subtle"
                   : "text-text-secondary hover:text-text-primary border border-transparent"
@@ -244,7 +248,7 @@ export default function SavedClient({ data }: { data: SavedPageData }) {
             >
               <span className="truncate">{tabItem.label}</span>
               <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
                   active
                     ? "bg-text-primary text-bg-surface"
                     : "bg-bg-bubble text-text-muted"
@@ -309,8 +313,8 @@ export default function SavedClient({ data }: { data: SavedPageData }) {
         </div>
       </div>
 
-      {/* Author Variant B notice */}
-      {!isBookmarkedTab && data.myCount > 0 && (
+      {/* My Own tab notice */}
+      {isMyTab && data.myCount > 0 && (
         <div className="flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl border border-border-subtle bg-bg-surface text-text-secondary text-xs leading-relaxed mb-5">
           <Info
             size={14}
@@ -318,18 +322,33 @@ export default function SavedClient({ data }: { data: SavedPageData }) {
             className="shrink-0 mt-0.5 text-accent-flame"
           />
           <p>
-            Making an opener private removes it from Explore, while users who
-            already bookmarked it keep access unless you delete it permanently.
+            Context-free original openers rated {MIN_PUBLIC_SCORE}+ can be
+            published to Top Openers to earn Flames. Making an opener private
+            hides it from Explore while existing bookmarks stay accessible
+            unless deleted.
+          </p>
+        </div>
+      )}
+
+      {/* AI tab notice */}
+      {isAiTab && data.aiCount > 0 && (
+        <div className="flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl border border-border-subtle bg-bg-surface text-text-secondary text-xs leading-relaxed mb-5">
+          <Sparkles
+            size={14}
+            aria-hidden="true"
+            className="shrink-0 mt-0.5 text-accent-flame"
+          />
+          <p>
+            AI-suggested rewrites are saved for your personal swipe file. Only
+            your own context-free {MIN_PUBLIC_SCORE}+ openers can be published
+            to Top Openers to earn Flames.
           </p>
         </div>
       )}
 
       {/* Content states */}
       {isPending ? (
-        <div
-          aria-label="Loading openers"
-          className="flex flex-col gap-4"
-        >
+        <div aria-label="Loading openers" className="flex flex-col gap-4">
           {[0, 1, 2].map((index) => (
             <Skeleton
               key={index}
@@ -395,6 +414,24 @@ export default function SavedClient({ data }: { data: SavedPageData }) {
               <Link href="/explore">Browse Top Openers →</Link>
             </Button>
           </div>
+        ) : isAiTab ? (
+          <div className="text-center py-12 px-4 rounded-2xl border border-border-subtle bg-bg-surface">
+            <Sparkles
+              size={28}
+              aria-hidden="true"
+              className="mx-auto mb-3 text-text-muted"
+            />
+            <p className="font-serif text-text-primary text-xl font-bold mb-2">
+              No AI rewrites saved yet
+            </p>
+            <p className="text-text-secondary text-sm mb-5">
+              Improve any draft opener with AI and save your favorite options
+              here for quick copy-paste.
+            </p>
+            <Button asChild variant="secondary">
+              <Link href="/">Check &amp; improve an opener →</Link>
+            </Button>
+          </div>
         ) : (
           <div className="text-center py-12 px-4 rounded-2xl border border-border-subtle bg-bg-surface">
             <Inbox
@@ -406,7 +443,8 @@ export default function SavedClient({ data }: { data: SavedPageData }) {
               No saved openers yet
             </p>
             <p className="text-text-secondary text-sm mb-5">
-              Rate an opener and save the good ones here.
+              Rate your own openers and save the {MIN_PUBLIC_SCORE}+ winners
+              here.
             </p>
             <Button asChild variant="secondary">
               <Link href="/">Check an opener →</Link>

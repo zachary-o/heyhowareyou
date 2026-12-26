@@ -1,8 +1,8 @@
 "use client";
 
-import { EARN_BACK_THRESHOLD } from "@/consts";
+import { EARN_BACK_THRESHOLD, MIN_PUBLIC_SCORE } from "@/consts";
 import { useUser } from "@clerk/nextjs";
-import { BookmarkX, Trash2 } from "lucide-react";
+import { BookmarkX, Lock, Sparkles, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -29,6 +29,14 @@ export default function SavedOpener({
   const { user } = useUser();
   const router = useRouter();
 
+  const isAi = opener.source === "ai";
+  const hasScreenshots = Boolean(opener.has_screenshots);
+  const canPublish =
+    !isBookmarked &&
+    !isAi &&
+    !hasScreenshots &&
+    opener.score >= MIN_PUBLIC_SCORE;
+
   const bookmarkCount = opener.bookmark_count ?? 0;
   const highWater = Math.max(bookmarkCount, opener.earn_back_high_water ?? 0);
   const earnedCredits = Math.floor(highWater / EARN_BACK_THRESHOLD);
@@ -36,6 +44,7 @@ export default function SavedOpener({
 
   const handleTogglePublic = async () => {
     if (!user || loading) return;
+    if (!isPublic && !canPublish) return;
 
     const nextPublic = !isPublic;
     setLoading(true);
@@ -72,9 +81,29 @@ export default function SavedOpener({
 
       {/* Bottom row */}
       <div className="px-5 pb-4 flex flex-wrap items-center justify-between gap-3">
-        {/* Score */}
+        {/* Score + provenance/status badges */}
         <div className="flex flex-wrap items-center gap-2">
           <ScoreRuler score={opener.score} variant="compact" />
+
+          {!isBookmarked && isAi && (
+            <span
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent-flame px-2 py-0.5 rounded-full border border-accent-flame-border bg-accent-flame-soft"
+              title="AI-suggested rewrite — saved for your personal use"
+            >
+              <Sparkles size={11} aria-hidden="true" />
+              AI Rewrite
+            </span>
+          )}
+
+          {!isBookmarked && !isAi && hasScreenshots && (
+            <span
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-text-muted px-2 py-0.5 rounded-full border border-border-subtle bg-bg-canvas"
+              title="Checked with profile screenshots — kept private to protect context and privacy"
+            >
+              <Lock size={11} aria-hidden="true" />
+              Private · Profile context
+            </span>
+          )}
 
           {/* Bookmark count badge — only on public openers the user owns */}
           {isPublic && !isBookmarked && bookmarkCount > 0 && (
@@ -99,24 +128,26 @@ export default function SavedOpener({
 
           {!isBookmarked ? (
             <>
-              <Button
-                type="button"
-                variant={isPublic ? "secondary" : "flame"}
-                size="sm"
-                onClick={() => void handleTogglePublic()}
-                disabled={loading}
-              >
-                {loading ? (
-                  <span className="w-3 h-3 border-2 border-current/30 border-t-current rounded-full animate-spin" />
-                ) : isPublic ? (
-                  "Make private"
-                ) : (
-                  <>
-                    <FlameIcon size={13} />
-                    Publish &amp; Earn
-                  </>
-                )}
-              </Button>
+              {(canPublish || isPublic) && (
+                <Button
+                  type="button"
+                  variant={isPublic ? "secondary" : "flame"}
+                  size="sm"
+                  onClick={() => void handleTogglePublic()}
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <span className="w-3 h-3 border-2 border-current/30 border-t-current rounded-full animate-spin" />
+                  ) : isPublic ? (
+                    "Make private"
+                  ) : (
+                    <>
+                      <FlameIcon size={13} />
+                      Publish &amp; Earn
+                    </>
+                  )}
+                </Button>
+              )}
 
               {onRequestDelete && (
                 <Button

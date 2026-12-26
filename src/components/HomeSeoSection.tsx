@@ -25,7 +25,7 @@ const STEPS = [
   {
     number: "03",
     title: "Improve & send",
-    description: `Generate 2–3 natural rewrites tailored to their profile, or save and share your ${MIN_PUBLIC_SCORE}+ winners.`,
+    description: `Generate 2–3 natural rewrites for your personal AI swipe file, or publish your own context-free ${MIN_PUBLIC_SCORE}+ winners to earn Flames.`,
   },
 ] as const;
 

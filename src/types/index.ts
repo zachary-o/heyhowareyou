@@ -1,3 +1,5 @@
+export type OpenerSource = "user" | "ai";
+
 export type OpenerType = {
   id: string;
   user_id: string;
@@ -8,6 +10,9 @@ export type OpenerType = {
   created_at: string;
   bookmark_count: number;
   earn_back_high_water?: number;
+  source?: OpenerSource;
+  has_screenshots?: boolean;
+  normalized_text?: string;
 };
 
 export type Result = {
@@ -15,6 +20,9 @@ export type Result = {
   verdict: string;
   feedback: string;
   ratingToken?: string;
+  source?: OpenerSource;
+  hasScreenshots?: boolean;
+  canPublish?: boolean;
 };
 
 export type RatingMode = "basic" | "full";
@@ -31,6 +39,9 @@ export type RateResponse = {
   verdict: string;
   feedback: string;
   ratingToken: string;
+  source?: OpenerSource;
+  hasScreenshots?: boolean;
+  canPublish?: boolean;
 };
 
 export type ImprovedVariantItem = {
@@ -45,7 +56,7 @@ export type ImproveResponse = {
   items?: ImprovedVariantItem[];
 };
 
-export type SavedTab = "my" | "bookmarked";
+export type SavedTab = "my" | "ai" | "bookmarked";
 export type SavedSort = "newest" | "oldest" | "score_desc" | "score_asc";
 
 export type SavedQueryParams = {
@@ -64,6 +75,7 @@ export type SavedPageData = {
   totalCount: number;
   totalPages: number;
   myCount: number;
+  aiCount: number;
   bookmarkedCount: number;
   items: OpenerType[];
   error?: string;

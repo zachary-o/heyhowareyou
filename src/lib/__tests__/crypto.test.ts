@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   signRatingToken,
   timingSafeEqual,
+  verifyAndExtractRatingToken,
   verifyClerkSignature,
   verifyPaddleSignature,
   verifyRatingToken,
@@ -121,6 +122,72 @@ describe("signRatingToken & verifyRatingToken", () => {
     await expect(verifyRatingToken(flipped, payload, secret, now)).resolves.toBe(
       false
     );
+  });
+
+  it("encodes and verifies provenance flags (source & hasScreenshots) and rejects flag tampering", async () => {
+    const now = 1_700_000_000_000;
+
+    const aiToken = await signRatingToken(
+      { ...payload, source: "ai", hasScreenshots: false },
+      secret,
+      now
+    );
+    const screenshotToken = await signRatingToken(
+      { ...payload, source: "user", hasScreenshots: true },
+      secret,
+      now
+    );
+    const aiScreenshotToken = await signRatingToken(
+      { ...payload, source: "ai", hasScreenshots: true },
+      secret,
+      now
+    );
+
+    await expect(
+      verifyAndExtractRatingToken(aiToken, payload, secret, now + 1000)
+    ).resolves.toEqual({
+      valid: true,
+      source: "ai",
+      hasScreenshots: false,
+    });
+
+    await expect(
+      verifyAndExtractRatingToken(screenshotToken, payload, secret, now + 1000)
+    ).resolves.toEqual({
+      valid: true,
+      source: "user",
+      hasScreenshots: true,
+    });
+
+    await expect(
+      verifyAndExtractRatingToken(aiScreenshotToken, payload, secret, now + 1000)
+    ).resolves.toEqual({
+      valid: true,
+      source: "ai",
+      hasScreenshots: true,
+    });
+
+    // Cannot verify an AI token as a plain user token
+    await expect(
+      verifyRatingToken(aiToken, payload, secret, now + 1000)
+    ).resolves.toBe(false);
+    await expect(
+      verifyRatingToken(
+        aiToken,
+        { ...payload, source: "ai", hasScreenshots: false },
+        secret,
+        now + 1000
+      )
+    ).resolves.toBe(true);
+
+    // Stripping or swapping the middle flag invalidates the HMAC signature
+    const [exp, , sig] = aiToken.split(".");
+    await expect(
+      verifyAndExtractRatingToken(`${exp}.${sig}`, payload, secret, now + 1000)
+    ).resolves.toEqual({ valid: false });
+    await expect(
+      verifyAndExtractRatingToken(`${exp}.u1.${sig}`, payload, secret, now + 1000)
+    ).resolves.toEqual({ valid: false });
   });
 });
 

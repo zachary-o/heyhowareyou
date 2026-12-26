@@ -9,15 +9,53 @@ import {
 } from "@/consts";
 import { signRatingToken, verifyRatingToken } from "@/lib/crypto";
 
-const mocks = vi.hoisted(() => ({
-  auth: vi.fn(),
-  rpc: vi.fn(),
-  from: vi.fn(),
-  checkRateLimit: vi.fn(),
-  getClientIp: vi.fn(),
-  rateOpenerWithAI: vi.fn(),
-  improveOpenerWithAI: vi.fn(),
-}));
+const mocks = vi.hoisted(() => {
+  const fingerprintStore = new Map<string, "ai" | "screenshot">();
+  return {
+    auth: vi.fn(),
+    rpc: vi.fn(),
+    from: vi.fn(),
+    checkRateLimit: vi.fn(),
+    getClientIp: vi.fn(),
+    rateOpenerWithAI: vi.fn(),
+    improveOpenerWithAI: vi.fn(),
+    fingerprintStore,
+  };
+});
+
+vi.mock("@/lib/opener-fingerprint", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/lib/opener-fingerprint")>();
+  const mockClient = {
+    get: async (key: string) => mocks.fingerprintStore.get(key) ?? null,
+    set: async (key: string, value: string) => {
+      if (value === "ai" || value === "screenshot") {
+        mocks.fingerprintStore.set(key, value);
+      }
+      return "OK";
+    },
+  };
+
+  return {
+    ...actual,
+    getRestrictedOpenerFingerprint: (text: string) =>
+      actual.getRestrictedOpenerFingerprint(text, { client: mockClient }),
+    recordRestrictedOpenerFingerprint: (
+      text: string,
+      kind: "ai" | "screenshot"
+    ) =>
+      actual.recordRestrictedOpenerFingerprint(text, kind, {
+        client: mockClient,
+      }),
+    recordRestrictedOpenerFingerprints: (
+      texts: readonly string[],
+      kind: "ai" | "screenshot"
+    ) =>
+      actual.recordRestrictedOpenerFingerprints(texts, kind, {
+        client: mockClient,
+      }),
+  };
+});
 
 vi.mock("@clerk/nextjs/server", () => ({
   auth: mocks.auth,
@@ -59,9 +97,12 @@ type OpenerRow = {
   id: string;
   user_id: string;
   text: string;
+  normalized_text?: string;
   score: number;
   feedback: string;
   is_public: boolean;
+  source?: "user" | "ai";
+  has_screenshots?: boolean;
 };
 
 type UserRow = {
@@ -296,6 +337,7 @@ function makeRawRequest(
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.fingerprintStore.clear();
   process.env.RATING_SIGNING_SECRET = TEST_SIGNING_SECRET;
 
   mocks.auth.mockResolvedValue({ userId: null });
@@ -675,6 +717,8 @@ describe("POST /api/improve", () => {
       score: 9,
       feedback: chosen.feedback,
       is_public: false,
+      source: "ai",
+      has_screenshots: true,
     });
 
     // Tampering with the variant text must fail HMAC check
@@ -945,6 +989,242 @@ describe("PATCH /api/opener", () => {
     expect(res.status).toBe(200);
     expect(body).toEqual({ success: true });
     expect(db.rows[0]?.is_public).toBe(false);
+  });
+
+  it("rejects publishing AI-suggested openers (403) and screenshot-evaluated openers (403)", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    const aiId = "550e8400-e29b-41d4-a716-446655440001";
+    const screenshotId = "550e8400-e29b-41d4-a716-446655440002";
+    const db = setupSupabaseTables([
+      {
+        id: aiId,
+        user_id: "user_123",
+        text: "Quick deal: two truths and a lie, loser buys first round.",
+        score: 9,
+        feedback: "Playful bet",
+        is_public: false,
+        source: "ai",
+        has_screenshots: false,
+      },
+      {
+        id: screenshotId,
+        user_id: "user_123",
+        text: "Okay Sarah, holding a golden retriever in Milan is wild.",
+        score: 9,
+        feedback: "Specific photo hook",
+        is_public: false,
+        source: "user",
+        has_screenshots: true,
+      },
+    ]);
+
+    const aiRes = await openerPatch(
+      makeJsonRequest("http://localhost/api/opener", "PATCH", {
+        id: aiId,
+        is_public: true,
+      })
+    );
+    expect(aiRes.status).toBe(403);
+    expect(db.rows[0]?.is_public).toBe(false);
+
+    const screenshotRes = await openerPatch(
+      makeJsonRequest("http://localhost/api/opener", "PATCH", {
+        id: screenshotId,
+        is_public: true,
+      })
+    );
+    expect(screenshotRes.status).toBe(403);
+    expect(db.rows[1]?.is_public).toBe(false);
+  });
+
+  it("blocks copy-pasting an AI-generated rewrite back into basic /api/rate to launder it as a public opener", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    mocks.rpc.mockResolvedValue({ data: 3, error: null });
+    const db = setupSupabaseTables();
+
+    const aiLine =
+      "If I guess how many tattoos you have, we go to dinner. If I'm wrong, coffee at your favorite spot.";
+    mocks.improveOpenerWithAI.mockResolvedValueOnce({
+      variants: [aiLine],
+      items: [
+        {
+          text: aiLine,
+          score: 9,
+          feedback: "Win-win playful wager.",
+        },
+      ],
+    });
+
+    // Step 1: User runs Improve (records Redis fingerprint)
+    const impRes = await improvePost(
+      makeJsonRequest("http://localhost/api/improve", "POST", {
+        opener: "Hey saw your tattoos",
+        feedback: "Make it playful",
+      })
+    );
+    expect(impRes.status).toBe(200);
+
+    // Step 2: User copies the AI line (tweaking punctuation/emoji) into free Basic /api/rate without saving first
+    const pastedWithTweaks =
+      "if i guess how many tattoos you have, we go to dinner!! if im wrong, coffee at your favorite spot 😄";
+    mocks.rateOpenerWithAI.mockResolvedValueOnce({
+      score: 9,
+      verdict: "Elite",
+      feedback: "Playful wager.",
+    });
+
+    const rateRes = await ratePost(
+      makeJsonRequest("http://localhost/api/rate", "POST", {
+        opener: pastedWithTweaks,
+        mode: "basic",
+      })
+    );
+    const rateBody = (await rateRes.json()) as {
+      score: number;
+      feedback: string;
+      ratingToken: string;
+      source: string;
+      canPublish: boolean;
+    };
+
+    expect(rateRes.status).toBe(200);
+    expect(rateBody.source).toBe("ai");
+    expect(rateBody.canPublish).toBe(false);
+
+    // Step 3: Even if user saves it and hits PATCH /api/opener directly, it is stored as source="ai" and rejected
+    const saveRes = await savePost(
+      makeJsonRequest("http://localhost/api/save", "POST", {
+        opener: pastedWithTweaks,
+        score: rateBody.score,
+        feedback: rateBody.feedback,
+        ratingToken: rateBody.ratingToken,
+      })
+    );
+    expect(saveRes.status).toBe(200);
+    expect(db.rows[0]?.source).toBe("ai");
+
+    const pubRes = await openerPatch(
+      makeJsonRequest("http://localhost/api/opener", "PATCH", {
+        id: db.rows[0]!.id,
+        is_public: true,
+      })
+    );
+    expect(pubRes.status).toBe(403);
+    expect(db.rows[0]?.is_public).toBe(false);
+  });
+
+  it("allows publishing Full Context openers checked WITHOUT screenshots, but blocks Full Context WITH screenshots", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    mocks.rpc.mockResolvedValue({ data: 5, error: null });
+    const db = setupSupabaseTables();
+
+    // Full Context with app="Hinge" and NO screenshots -> eligible to publish
+    const appOnlyOpener =
+      "Quick Hinge vibe check: spontaneous plans tonight or calendar invite three days out?";
+    mocks.rateOpenerWithAI.mockResolvedValueOnce({
+      score: 8,
+      verdict: "Strong",
+      feedback: "Fits Hinge well.",
+    });
+    const appOnlyRateRes = await ratePost(
+      makeJsonRequest("http://localhost/api/rate", "POST", {
+        opener: appOnlyOpener,
+        mode: "full",
+        app: "Hinge",
+      })
+    );
+    const appOnlyRate = (await appOnlyRateRes.json()) as {
+      score: number;
+      feedback: string;
+      ratingToken: string;
+      canPublish: boolean;
+      hasScreenshots: boolean;
+    };
+    expect(appOnlyRate.hasScreenshots).toBe(false);
+    expect(appOnlyRate.canPublish).toBe(true);
+
+    await savePost(
+      makeJsonRequest("http://localhost/api/save", "POST", {
+        opener: appOnlyOpener,
+        score: appOnlyRate.score,
+        feedback: appOnlyRate.feedback,
+        ratingToken: appOnlyRate.ratingToken,
+      })
+    );
+    expect(db.rows[0]?.has_screenshots).toBe(false);
+
+    const appOnlyPubRes = await openerPatch(
+      makeJsonRequest("http://localhost/api/opener", "PATCH", {
+        id: db.rows[0]!.id,
+        is_public: true,
+      })
+    );
+    expect(appOnlyPubRes.status).toBe(200);
+    expect(db.rows[0]?.is_public).toBe(true);
+
+    // Full Context WITH screenshots -> canPublish=false and PATCH rejected with 403
+    const screenshotOpener =
+      "That summit hike photo in Dolomites looks unreal — which trail is that?";
+    mocks.rateOpenerWithAI.mockResolvedValueOnce({
+      score: 9,
+      verdict: "Spot On",
+      feedback: "Great visual callback.",
+    });
+    const shotRateRes = await ratePost(
+      makeJsonRequest("http://localhost/api/rate", "POST", {
+        opener: screenshotOpener,
+        mode: "full",
+        app: "Hinge",
+        screenshots: [VALID_SCREENSHOT],
+      })
+    );
+    const shotRate = (await shotRateRes.json()) as {
+      canPublish: boolean;
+      hasScreenshots: boolean;
+    };
+    expect(shotRate.hasScreenshots).toBe(true);
+    expect(shotRate.canPublish).toBe(false);
+  });
+
+  it("rejects publishing duplicate or near-duplicate openers already in Top Openers (409)", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    const existingPublicId = "550e8400-e29b-41d4-a716-446655440010";
+    const copycatId = "550e8400-e29b-41d4-a716-446655440011";
+    const db = setupSupabaseTables([
+      {
+        id: existingPublicId,
+        user_id: "system_curated",
+        text: "Quick deal: you tell me two truths and a lie, and if I spot the lie, first round is on you.",
+        normalized_text:
+          "quick deal you tell me two truths and a lie and if i spot the lie first round is on you",
+        score: 9,
+        feedback: "Curated hit",
+        is_public: true,
+        source: "user",
+        has_screenshots: false,
+      },
+      {
+        id: copycatId,
+        user_id: "user_123",
+        text: "Quick deal: you tell me two truths and a lie, and if I spot the lie, coffee is on you!",
+        normalized_text:
+          "quick deal you tell me two truths and a lie and if i spot the lie coffee is on you",
+        score: 8,
+        feedback: "Good",
+        is_public: false,
+        source: "user",
+        has_screenshots: false,
+      },
+    ]);
+
+    const res = await openerPatch(
+      makeJsonRequest("http://localhost/api/opener", "PATCH", {
+        id: copycatId,
+        is_public: true,
+      })
+    );
+    expect(res.status).toBe(409);
+    expect(db.rows[1]?.is_public).toBe(false);
   });
 });
 

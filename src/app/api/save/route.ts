@@ -5,9 +5,14 @@ import {
   parseAndValidate,
   requireAuth,
 } from "@/lib/api-helpers";
-import { verifyRatingToken } from "@/lib/crypto";
+import { verifyAndExtractRatingToken } from "@/lib/crypto";
+import {
+  getRestrictedOpenerFingerprint,
+  normalizeOpenerText,
+} from "@/lib/opener-fingerprint";
 import { supabaseServer } from "@/lib/supabase-server";
 import { validateSaveRequest } from "@/lib/validation";
+import type { OpenerSource } from "@/types";
 
 export async function POST(req: NextRequest) {
   const authResult = await requireAuth();
@@ -24,14 +29,20 @@ export async function POST(req: NextRequest) {
 
   const { opener, score, feedback, ratingToken } = parsed.data;
 
-  const isValidToken = await verifyRatingToken(
+  const tokenResult = await verifyAndExtractRatingToken(
     ratingToken,
     { opener, score, feedback },
     signingSecret
   );
-  if (!isValidToken) {
+  if (!tokenResult.valid) {
     return jsonError("Invalid or expired rating token.", 403);
   }
+
+  const matchedKind = await getRestrictedOpenerFingerprint(opener);
+  const source: OpenerSource =
+    tokenResult.source === "ai" || matchedKind === "ai" ? "ai" : "user";
+  const hasScreenshots =
+    tokenResult.hasScreenshots || matchedKind === "screenshot";
 
   const { error: upsertError } = await supabaseServer
     .from("users")
@@ -46,9 +57,12 @@ export async function POST(req: NextRequest) {
     .insert({
       user_id: userId,
       text: opener,
+      normalized_text: normalizeOpenerText(opener),
       score,
       feedback,
       is_public: false,
+      source,
+      has_screenshots: hasScreenshots,
     })
     .select("id")
     .single();

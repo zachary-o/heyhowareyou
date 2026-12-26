@@ -346,11 +346,25 @@ export default function HomeClient({
         throw new Error("Received an invalid rating response.");
       }
 
+      const usedScreenshots =
+        mode === "full" && compressedScreenshots.length > 0;
+      const resolvedSource = data.source ?? "user";
+      const resolvedHasScreenshots =
+        data.hasScreenshots ?? usedScreenshots;
+      const resolvedCanPublish =
+        data.canPublish ??
+        (data.score >= MIN_PUBLIC_SCORE &&
+          resolvedSource === "user" &&
+          !resolvedHasScreenshots);
+
       setResult({
         score: data.score,
         verdict: data.verdict,
         feedback: data.feedback,
         ratingToken: data.ratingToken,
+        source: resolvedSource,
+        hasScreenshots: resolvedHasScreenshots,
+        canPublish: resolvedCanPublish,
       });
       trackEvent("rate_completed", { mode, score: data.score }, user?.id);
 
@@ -414,13 +428,29 @@ export default function HomeClient({
     if (id) {
       savedOpenerRef.current = id;
       setSaved(true);
-      trackEvent("opener_saved", { score: result.score }, user?.id);
+      toast.success(
+        result.source === "ai"
+          ? "Saved to My Openers · AI tab"
+          : "Saved to My Openers"
+      );
+      trackEvent(
+        "opener_saved",
+        { score: result.score, source: result.source ?? "user" },
+        user?.id
+      );
     }
     setSaving(false);
   };
 
   const handleShare = async () => {
-    if (!result || sharing || shared) return;
+    const eligibleToPublish =
+      result !== null &&
+      result.score >= MIN_PUBLIC_SCORE &&
+      Boolean(
+        result.canPublish ??
+          (result.source !== "ai" && !result.hasScreenshots)
+      );
+    if (!result || !eligibleToPublish || sharing || shared) return;
     setSharing(true);
     setError("");
 
@@ -571,7 +601,7 @@ export default function HomeClient({
       }
 
       setSavedVariants((prev) => ({ ...prev, [index]: true }));
-      toast.success("Saved to My Openers");
+      toast.success("Saved to My Openers · AI tab");
       trackEvent(
         "opener_saved",
         { score: item.score, source: "improved_variant" },
@@ -616,7 +646,11 @@ export default function HomeClient({
   };
 
   const canSave = result !== null && result.score >= MIN_PUBLIC_SCORE;
-  const canShare = result !== null && result.score >= MIN_PUBLIC_SCORE;
+  const canShare =
+    canSave &&
+    Boolean(
+      result.canPublish ?? (result.source !== "ai" && !result.hasScreenshots)
+    );
   const hasEnoughCreditsForFull =
     credits === null || credits >= FULL_CONTEXT_COST;
   const hasEnoughCreditsForImprove =
@@ -1017,8 +1051,8 @@ export default function HomeClient({
                                 disabled={isVariantSaving || isVariantSaved}
                                 aria-label={
                                   isVariantSaved
-                                    ? `Option ${index + 1} saved to My Openers`
-                                    : `Save option ${index + 1} to My Openers`
+                                    ? `Option ${index + 1} saved to AI tab in My Openers`
+                                    : `Save option ${index + 1} to AI tab in My Openers`
                                 }
                                 className={cn(
                                   "inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg border transition-colors cursor-pointer disabled:cursor-default",
@@ -1111,60 +1145,75 @@ export default function HomeClient({
 
               {/* Save + Share row */}
               {canSave && (
-                <div className="grid grid-cols-2 gap-2">
-                  {isSignedIn ? (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="lg"
-                      onClick={handleSave}
-                      disabled={saving || saved}
-                    >
-                      {saved ? (
-                        <>
-                          <Check size={15} aria-hidden="true" />
-                          Saved
-                        </>
-                      ) : (
-                        <>
-                          <Bookmark size={15} aria-hidden="true" />
-                          {saving ? "Saving..." : "Save Opener"}
-                        </>
-                      )}
-                    </Button>
-                  ) : (
-                    <SignInButton mode="modal">
-                      <Button type="button" variant="secondary" size="lg">
-                        <Bookmark size={15} aria-hidden="true" />
-                        Sign in to save
-                      </Button>
-                    </SignInButton>
-                  )}
-
-                  {canShare &&
-                    (isSignedIn ? (
+                <div className="space-y-2">
+                  <div
+                    className={cn(
+                      "grid gap-2",
+                      canShare ? "grid-cols-2" : "grid-cols-1"
+                    )}
+                  >
+                    {isSignedIn ? (
                       <Button
                         type="button"
-                        variant="flame"
+                        variant="secondary"
                         size="lg"
-                        onClick={handleShare}
-                        disabled={sharing || shared}
+                        onClick={handleSave}
+                        disabled={saving || saved}
                       >
-                        <FlameIcon size={15} />
-                        {shared
-                          ? "Published!"
-                          : sharing
-                            ? "Publishing..."
-                            : "Publish & Earn"}
+                        {saved ? (
+                          <>
+                            <Check size={15} aria-hidden="true" />
+                            Saved
+                          </>
+                        ) : (
+                          <>
+                            <Bookmark size={15} aria-hidden="true" />
+                            {saving ? "Saving..." : "Save Opener"}
+                          </>
+                        )}
                       </Button>
                     ) : (
                       <SignInButton mode="modal">
-                        <Button type="button" variant="flame" size="lg">
-                          <FlameIcon size={15} />
-                          Sign in to publish
+                        <Button type="button" variant="secondary" size="lg">
+                          <Bookmark size={15} aria-hidden="true" />
+                          Sign in to save
                         </Button>
                       </SignInButton>
-                    ))}
+                    )}
+
+                    {canShare &&
+                      (isSignedIn ? (
+                        <Button
+                          type="button"
+                          variant="flame"
+                          size="lg"
+                          onClick={handleShare}
+                          disabled={sharing || shared}
+                        >
+                          <FlameIcon size={15} />
+                          {shared
+                            ? "Published!"
+                            : sharing
+                              ? "Publishing..."
+                              : "Publish & Earn"}
+                        </Button>
+                      ) : (
+                        <SignInButton mode="modal">
+                          <Button type="button" variant="flame" size="lg">
+                            <FlameIcon size={15} />
+                            Sign in to publish
+                          </Button>
+                        </SignInButton>
+                      ))}
+                  </div>
+
+                  {!canShare && result && (
+                    <p className="text-center text-xs text-text-muted leading-relaxed">
+                      {result.source === "ai"
+                        ? "AI-generated rewrites save privately to your AI tab and aren’t eligible for Top Openers."
+                        : "Openers checked with profile screenshots stay private to protect context and privacy."}
+                    </p>
+                  )}
                 </div>
               )}
 

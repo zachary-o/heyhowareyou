@@ -28,7 +28,8 @@ supabase/
 └── migrations/
     ├── 0001_initial_schema.sql   # Таблиці, індекси, RLS та атомарні RPC
     ├── 0002_saved_openers_query.sql # Індекс та RPC пошуку/сортування закладок
-    └── 0003_seed_top_openers.sql # Ідемпотентний seed 29 універсальних Top Openers (/explore)
+    ├── 0003_seed_top_openers.sql # Ідемпотентний seed 29 універсальних Top Openers (/explore)
+    └── 0004_opener_source_and_publish_rules.sql # source ('user'|'ai'), has_screenshots, normalized_text, CHECK та unique public index
 
 src/
 ├── middleware.ts                 # Clerk middleware для App Router та /api
@@ -79,7 +80,8 @@ src/
 │   ├── api-helpers.ts            # Спільні хелпери auth, JSON, rateLimit, credits
 │   ├── credits-events.ts         # Реактивний стор балансу Flames (useSyncExternalStore), дедуплікований syncCreditsFromServer(getToken) та FLAMES_UPDATED_EVENT
 │   ├── loading-events.ts         # Кастомні події глобального прогрес-бару start/stopGlobalLoading
-│   ├── crypto.ts                 # timingSafeEqual, ratingToken HMAC, Paddle/Clerk signatures
+│   ├── crypto.ts                 # timingSafeEqual, ratingToken HMAC (+ provenance flags source/hasScreenshots), Paddle/Clerk signatures
+│   ├── opener-fingerprint.ts     # Нормалізація тексту, 30d Redis-відбитки AI/скріншотів та триграмна перевірка дублікатів
 │   ├── image-compression.ts      # Клієнтське стиснення скріншотів (<= 1024px JPEG)
 │   ├── paddle-client.ts          # Lazy-завантаження Paddle.js v2 і відкриття світлого Overlay Checkout
 │   ├── ratelimit.ts              # Upstash Redis rate limiter + IP extraction
@@ -106,8 +108,8 @@ src/
 │   ├── PricingClient.tsx         # Сторінка тарифів (3-колонковий каталог FLAME_PACKS + блок Top Openers Vault)
 │   ├── BuyFlamesModal.tsx        # Модалка купівлі пакетів Flames
 │   ├── ExploreUnlockPending.tsx  # Стан очікування + polling /api/me на /explore?success=true до приходу Paddle webhook
-│   ├── SavedClient.tsx           # Клієнт /saved: 2 вкладки, пошук, сортування, пагінація, модалки видалення
-│   ├── SavedOpener.tsx           # Картка опенера в /saved (публічність, earn-back, видалення/зняття закладки)
+│   ├── SavedClient.tsx           # Клієнт /saved: 3 вкладки (My Own / AI / Bookmarked), пошук, сортування, пагінація, модалки видалення
+│   ├── SavedOpener.tsx           # Картка опенера в /saved (публічність лише для user без скріншотів, бейджі AI/Private, earn-back, видалення)
 │   ├── TopLoadingBar.tsx         # Глобальна верхня смужка прогресу переходів/перезавантажень
 │   ├── TopOpener.tsx             # Картка публічного опенера в /explore
 │   └── CopyToClipboard.tsx       # Кнопка копіювання тексту

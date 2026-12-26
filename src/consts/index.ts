@@ -12,6 +12,9 @@ export const MAX_SCREENSHOT_BASE64_LENGTH = 2_000_000;
 export const MAX_TOTAL_SCREENSHOTS_BASE64_LENGTH = 4_500_000;
 export const SAVED_PAGE_SIZE = 20;
 export const MAX_SAVED_SEARCH_LENGTH = 100;
+export const OPENER_FINGERPRINT_TTL_SECONDS = 30 * 24 * 60 * 60;
+export const MIN_FINGERPRINT_LENGTH = 12;
+export const NEAR_DUPLICATE_SIMILARITY_THRESHOLD = 0.85;
 
 export const DATING_APPS: readonly DatingApp[] = [
   "Tinder",

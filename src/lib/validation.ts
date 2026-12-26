@@ -386,7 +386,12 @@ export function parseSavedSearchParams(raw: {
   sort?: string;
   page?: string;
 }): SavedQueryParams {
-  const tab: SavedTab = raw.tab === "bookmarked" ? "bookmarked" : "my";
+  const tab: SavedTab =
+    raw.tab === "bookmarked"
+      ? "bookmarked"
+      : raw.tab === "ai"
+        ? "ai"
+        : "my";
   const sort: SavedSort =
     typeof raw.sort === "string" && SAVED_SORTS.includes(raw.sort as SavedSort)
       ? (raw.sort as SavedSort)

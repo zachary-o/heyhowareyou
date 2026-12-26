@@ -9,6 +9,7 @@ import {
   requireAuth,
 } from "@/lib/api-helpers";
 import { signRatingToken } from "@/lib/crypto";
+import { recordRestrictedOpenerFingerprints } from "@/lib/opener-fingerprint";
 import { checkRateLimit } from "@/lib/ratelimit";
 import { validateImproveRequest } from "@/lib/validation";
 import { improveOpenerWithAI } from "@/services/ai";
@@ -44,6 +45,7 @@ export async function POST(req: NextRequest) {
   if (!deduction.ok) return deduction.response;
 
   const { opener, feedback, app, screenshots } = parsed.data;
+  const hasScreenshots = screenshots.length > 0;
 
   try {
     const result = await improveOpenerWithAI({
@@ -75,6 +77,8 @@ export async function POST(req: NextRequest) {
             opener: item.text,
             score: normalizedScore,
             feedback: normalizedFeedback,
+            source: "ai",
+            hasScreenshots,
           },
           signingSecret
         );
@@ -88,8 +92,11 @@ export async function POST(req: NextRequest) {
       })
     );
 
+    const variants = items.map((item) => item.text);
+    await recordRestrictedOpenerFingerprints(variants, "ai");
+
     return NextResponse.json({
-      variants: items.map((item) => item.text),
+      variants,
       items,
     });
   } catch (error: unknown) {

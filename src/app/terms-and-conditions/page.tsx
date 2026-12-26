@@ -1,5 +1,5 @@
 import { PageHeader } from "@/components/PageHeader";
-import { FLAME_PACKS, MIN_PUBLIC_SCORE } from "@/consts"
+import { EARN_BACK_THRESHOLD, FLAME_PACKS, MIN_PUBLIC_SCORE } from "@/consts"
 import {
   SITE_CONTACT_EMAIL,
   SITE_NAME,
@@ -85,16 +85,38 @@ export default function TermsPage() {
         </section>
 
         <section>
-          <h2 className="text-text-primary font-semibold mb-2">4. User Content</h2>
+          <h2 className="text-text-primary font-semibold mb-2">
+            4. User Content &amp; Publish Eligibility
+          </h2>
           <p>
-            You retain ownership of any opening messages you submit to the
-            service. When you choose to make an eligible opener (rated{" "}
-            {MIN_PUBLIC_SCORE}+) public, you grant {SITE_NAME} a non-exclusive,
-            royalty-free, worldwide, perpetual license to display, reproduce,
-            and distribute that content on the platform and in promotional
-            materials. You represent that you have the right to submit and share
-            any content you make public, and that doing so does not violate any
-            third-party rights.
+            You retain ownership of any original opening messages you write and
+            submit to the service. Only original, human-written openers checked
+            without profile screenshots and rated {MIN_PUBLIC_SCORE}/10 or
+            higher are eligible to be published to Top Openers and earn bonus
+            Flames (+1 Flame per {EARN_BACK_THRESHOLD} unique net-new bookmarks
+            from other users).
+          </p>
+          <p className="mt-3">
+            AI-suggested rewrites generated via the Improve feature, as well as
+            openers evaluated with uploaded profile screenshots, may be saved to
+            your account strictly for personal use and are not eligible for
+            public listing or earn-back rewards. Re-submitting, copying, or
+            lightly modifying AI-generated suggestions, screenshot-specific
+            openers, or existing public openers to bypass publishing rules or
+            farm Flames is prohibited; we reserve the right to block or remove
+            such entries from Top Openers and revoke any improperly earned
+            Flames.
+          </p>
+          <p className="mt-3">
+            Purchased and earned Flames are platform credits for use within{" "}
+            {SITE_NAME}, carry no cash value, and cannot be exchanged or
+            withdrawn for money (except where covered by the 14-day purchase
+            refund policy in Section 3). When you make an eligible opener
+            public, you grant {SITE_NAME} a non-exclusive, royalty-free,
+            worldwide, perpetual license to display, reproduce, and distribute
+            that content on the platform and in promotional materials, and you
+            represent that sharing it does not violate any third-party privacy
+            or intellectual property rights.
           </p>
         </section>
 

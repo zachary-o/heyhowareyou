@@ -2,6 +2,7 @@ import { SAVED_PAGE_SIZE } from "@/consts";
 import { supabaseServer } from "@/lib/supabase-server";
 import { escapeIlikePattern, parseSavedSearchParams } from "@/lib/validation";
 import type {
+  OpenerSource,
   OpenerType,
   SavedPageData,
   SavedQueryParams,
@@ -28,6 +29,12 @@ type RawSavedParams = {
   page?: string;
 };
 
+type TabCounts = {
+  myCount: number;
+  aiCount: number;
+  bookmarkedCount: number;
+};
+
 function mapBookmarkedRowToOpener(row: BookmarkedOpenerRpcRow): OpenerType {
   return {
     id: row.id,
@@ -39,14 +46,15 @@ function mapBookmarkedRowToOpener(row: BookmarkedOpenerRpcRow): OpenerType {
     created_at: row.created_at,
     bookmark_count: Number(row.bookmark_count ?? 0),
     earn_back_high_water: Number(row.earn_back_high_water ?? 0),
+    source: "user",
+    has_screenshots: false,
   };
 }
 
 function buildErrorPageData(
   params: SavedQueryParams,
   message: string,
-  myCount = 0,
-  bookmarkedCount = 0
+  counts: TabCounts = { myCount: 0, aiCount: 0, bookmarkedCount: 0 }
 ): SavedPageData {
   return {
     tab: params.tab,
@@ -56,23 +64,28 @@ function buildErrorPageData(
     pageSize: SAVED_PAGE_SIZE,
     totalCount: 0,
     totalPages: 0,
-    myCount,
-    bookmarkedCount,
+    myCount: counts.myCount,
+    aiCount: counts.aiCount,
+    bookmarkedCount: counts.bookmarkedCount,
     items: [],
     error: message,
   };
 }
 
-async function fetchTabCounts(userId: string): Promise<{
-  myCount: number;
-  bookmarkedCount: number;
-  error?: string;
-}> {
-  const [myCountRes, bookmarkedCountRes] = await Promise.all([
+async function fetchTabCounts(
+  userId: string
+): Promise<TabCounts & { error?: string }> {
+  const [myCountRes, aiCountRes, bookmarkedCountRes] = await Promise.all([
     supabaseServer
       .from("openers")
       .select("id", { count: "exact", head: true })
-      .eq("user_id", userId),
+      .eq("user_id", userId)
+      .eq("source", "user"),
+    supabaseServer
+      .from("openers")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("source", "ai"),
     supabaseServer
       .from("saved_openers")
       .select("opener_id", { count: "exact", head: true })
@@ -82,14 +95,25 @@ async function fetchTabCounts(userId: string): Promise<{
   if (myCountRes.error) {
     return {
       myCount: 0,
+      aiCount: 0,
       bookmarkedCount: 0,
       error: myCountRes.error.message,
+    };
+  }
+
+  if (aiCountRes.error) {
+    return {
+      myCount: myCountRes.count ?? 0,
+      aiCount: 0,
+      bookmarkedCount: 0,
+      error: aiCountRes.error.message,
     };
   }
 
   if (bookmarkedCountRes.error) {
     return {
       myCount: myCountRes.count ?? 0,
+      aiCount: aiCountRes.count ?? 0,
       bookmarkedCount: 0,
       error: bookmarkedCountRes.error.message,
     };
@@ -97,12 +121,14 @@ async function fetchTabCounts(userId: string): Promise<{
 
   return {
     myCount: myCountRes.count ?? 0,
+    aiCount: aiCountRes.count ?? 0,
     bookmarkedCount: bookmarkedCountRes.count ?? 0,
   };
 }
 
-async function queryMyOpeners(
+async function queryOwnedOpeners(
   userId: string,
+  source: OpenerSource,
   q: string,
   sort: SavedSort,
   page: number
@@ -111,7 +137,8 @@ async function queryMyOpeners(
   let query = supabaseServer
     .from("openers")
     .select("*", { count: "exact" })
-    .eq("user_id", userId);
+    .eq("user_id", userId)
+    .eq("source", source);
 
   if (q.length > 0) {
     query = query.ilike("text", `%${escapeIlikePattern(q)}%`);
@@ -156,26 +183,22 @@ async function queryBookmarkedOpeners(
   });
 }
 
-async function fetchMyOpenersPage(
+async function fetchOwnedOpenersPage(
   userId: string,
+  source: OpenerSource,
   params: SavedQueryParams,
-  myCount: number,
-  bookmarkedCount: number
+  counts: TabCounts
 ): Promise<SavedPageData> {
-  const initialRes = await queryMyOpeners(
+  const initialRes = await queryOwnedOpeners(
     userId,
+    source,
     params.q,
     params.sort,
     params.page
   );
 
   if (initialRes.error) {
-    return buildErrorPageData(
-      params,
-      initialRes.error.message,
-      myCount,
-      bookmarkedCount
-    );
+    return buildErrorPageData(params, initialRes.error.message, counts);
   }
 
   const totalCount = initialRes.count ?? 0;
@@ -187,19 +210,15 @@ async function fetchMyOpenersPage(
 
   if (totalPages > 0 && params.page > totalPages) {
     page = totalPages;
-    const clampedRes = await queryMyOpeners(
+    const clampedRes = await queryOwnedOpeners(
       userId,
+      source,
       params.q,
       params.sort,
       totalPages
     );
     if (clampedRes.error) {
-      return buildErrorPageData(
-        params,
-        clampedRes.error.message,
-        myCount,
-        bookmarkedCount
-      );
+      return buildErrorPageData(params, clampedRes.error.message, counts);
     }
     rows = (clampedRes.data ?? []) as OpenerType[];
   }
@@ -212,8 +231,9 @@ async function fetchMyOpenersPage(
     pageSize: SAVED_PAGE_SIZE,
     totalCount,
     totalPages,
-    myCount,
-    bookmarkedCount,
+    myCount: counts.myCount,
+    aiCount: counts.aiCount,
+    bookmarkedCount: counts.bookmarkedCount,
     items: rows,
   };
 }
@@ -250,8 +270,7 @@ async function resolveBookmarkedTotalCount(
 async function fetchBookmarkedOpenersPage(
   userId: string,
   params: SavedQueryParams,
-  myCount: number,
-  bookmarkedCount: number
+  counts: TabCounts
 ): Promise<SavedPageData> {
   const initialRes = await queryBookmarkedOpeners(
     userId,
@@ -261,33 +280,21 @@ async function fetchBookmarkedOpenersPage(
   );
 
   if (initialRes.error) {
-    return buildErrorPageData(
-      params,
-      initialRes.error.message,
-      myCount,
-      bookmarkedCount
-    );
+    return buildErrorPageData(params, initialRes.error.message, counts);
   }
 
   let rows = (initialRes.data ?? []) as BookmarkedOpenerRpcRow[];
   let totalCount = rows.length > 0 ? Number(rows[0]!.total_count ?? 0) : 0;
   let probeRows: BookmarkedOpenerRpcRow[] | undefined;
 
-  // When an out-of-bounds page returns zero rows, resolve totalCount from
-  // bookmarkedCount (unfiltered) or page 1 (filtered) before clamping.
   if (rows.length === 0 && params.page > 1) {
     const resolved = await resolveBookmarkedTotalCount(
       userId,
       params,
-      bookmarkedCount
+      counts.bookmarkedCount
     );
     if (resolved.error) {
-      return buildErrorPageData(
-        params,
-        resolved.error,
-        myCount,
-        bookmarkedCount
-      );
+      return buildErrorPageData(params, resolved.error, counts);
     }
     totalCount = resolved.totalCount;
     probeRows = resolved.probeRows;
@@ -308,12 +315,7 @@ async function fetchBookmarkedOpenersPage(
         totalPages
       );
       if (clampedRes.error) {
-        return buildErrorPageData(
-          params,
-          clampedRes.error.message,
-          myCount,
-          bookmarkedCount
-        );
+        return buildErrorPageData(params, clampedRes.error.message, counts);
       }
       rows = (clampedRes.data ?? []) as BookmarkedOpenerRpcRow[];
     }
@@ -327,14 +329,15 @@ async function fetchBookmarkedOpenersPage(
     pageSize: SAVED_PAGE_SIZE,
     totalCount,
     totalPages,
-    myCount,
-    bookmarkedCount,
+    myCount: counts.myCount,
+    aiCount: counts.aiCount,
+    bookmarkedCount: counts.bookmarkedCount,
     items: rows.map(mapBookmarkedRowToOpener),
   };
 }
 
 /**
- * Fetches a paginated, filtered, and sorted view of the user's saved or bookmarked openers.
+ * Fetches a paginated, filtered, and sorted view of the user's own, AI-suggested, or bookmarked openers.
  */
 export async function getSavedOpenersPage(
   userId: string,
@@ -345,29 +348,18 @@ export async function getSavedOpenersPage(
   try {
     const counts = await fetchTabCounts(userId);
     if (counts.error) {
-      return buildErrorPageData(
-        params,
-        counts.error,
-        counts.myCount,
-        counts.bookmarkedCount
-      );
+      return buildErrorPageData(params, counts.error, counts);
     }
 
     if (params.tab === "bookmarked") {
-      return await fetchBookmarkedOpenersPage(
-        userId,
-        params,
-        counts.myCount,
-        counts.bookmarkedCount
-      );
+      return await fetchBookmarkedOpenersPage(userId, params, counts);
     }
 
-    return await fetchMyOpenersPage(
-      userId,
-      params,
-      counts.myCount,
-      counts.bookmarkedCount
-    );
+    if (params.tab === "ai") {
+      return await fetchOwnedOpenersPage(userId, "ai", params, counts);
+    }
+
+    return await fetchOwnedOpenersPage(userId, "user", params, counts);
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Failed to load saved openers.";

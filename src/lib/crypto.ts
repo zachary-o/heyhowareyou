@@ -1,3 +1,5 @@
+import type { OpenerSource } from "@/types";
+
 const DEFAULT_RATING_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_WEBHOOK_MAX_AGE_SECONDS = 300;
 const textEncoder = new TextEncoder();
@@ -6,7 +8,29 @@ export type RatingTokenPayload = {
   opener: string;
   score: number;
   feedback: string;
+  source?: OpenerSource;
+  hasScreenshots?: boolean;
 };
+
+export type RatingTokenBasePayload = {
+  opener: string;
+  score: number;
+  feedback: string;
+};
+
+export type VerifiedRatingTokenResult =
+  | {
+      valid: true;
+      source: OpenerSource;
+      hasScreenshots: boolean;
+    }
+  | {
+      valid: false;
+    };
+
+type RestrictedTokenFlag = "u1" | "a0" | "a1";
+
+const RESTRICTED_FLAGS: ReadonlySet<string> = new Set(["u1", "a0", "a1"]);
 
 /**
  * Constant-time string comparison. Returns false if either string is empty or lengths differ.
@@ -78,10 +102,41 @@ function base64ToBytes(base64: string): Uint8Array | null {
   }
 }
 
+function encodeRestrictedFlag(
+  source: OpenerSource,
+  hasScreenshots: boolean
+): RestrictedTokenFlag | null {
+  if (source === "ai") {
+    return hasScreenshots ? "a1" : "a0";
+  }
+  return hasScreenshots ? "u1" : null;
+}
+
+function decodeRestrictedFlag(flag: RestrictedTokenFlag): {
+  source: OpenerSource;
+  hasScreenshots: boolean;
+} {
+  return {
+    source: flag.startsWith("a") ? "ai" : "user",
+    hasScreenshots: flag.endsWith("1"),
+  };
+}
+
 function buildRatingMessage(
   expiresAt: number,
-  payload: RatingTokenPayload
+  payload: RatingTokenBasePayload,
+  flag: RestrictedTokenFlag | null = null
 ): string {
+  if (flag) {
+    return JSON.stringify({
+      expiresAt,
+      flag,
+      opener: payload.opener,
+      score: payload.score,
+      feedback: payload.feedback,
+    });
+  }
+
   return JSON.stringify({
     expiresAt,
     opener: payload.opener,
@@ -91,7 +146,7 @@ function buildRatingMessage(
 }
 
 /**
- * Signs a rating payload with an expiration timestamp so /api/save can verify integrity.
+ * Signs a rating payload with an expiration timestamp and provenance flags so /api/save can verify integrity.
  */
 export async function signRatingToken(
   payload: RatingTokenPayload,
@@ -100,13 +155,84 @@ export async function signRatingToken(
   ttlMs: number = DEFAULT_RATING_TOKEN_TTL_MS
 ): Promise<string> {
   const expiresAt = Math.floor(nowMs + ttlMs);
-  const message = buildRatingMessage(expiresAt, payload);
+  const source: OpenerSource = payload.source ?? "user";
+  const hasScreenshots = Boolean(payload.hasScreenshots);
+  const flag = encodeRestrictedFlag(source, hasScreenshots);
+  const message = buildRatingMessage(expiresAt, payload, flag);
   const sigBytes = await computeHmacSha256(textEncoder.encode(secret), message);
-  return `${expiresAt}.${bytesToHex(sigBytes)}`;
+  const sigHex = bytesToHex(sigBytes);
+
+  return flag ? `${expiresAt}.${flag}.${sigHex}` : `${expiresAt}.${sigHex}`;
 }
 
 /**
- * Verifies a signed rating token against its payload, secret, and expiration time.
+ * Verifies a signed rating token and extracts its authenticated provenance flags (`source` and `hasScreenshots`).
+ */
+export async function verifyAndExtractRatingToken(
+  token: string,
+  payload: RatingTokenBasePayload,
+  secret: string,
+  nowMs: number = Date.now()
+): Promise<VerifiedRatingTokenResult> {
+  if (!token || !secret) return { valid: false };
+
+  const parts = token.split(".");
+  if (parts.length !== 2 && parts.length !== 3) {
+    return { valid: false };
+  }
+
+  let expiresAtStr: string | undefined;
+  let flag: RestrictedTokenFlag | null = null;
+  let providedSig: string | undefined;
+
+  if (parts.length === 2) {
+    [expiresAtStr, providedSig] = parts;
+  } else {
+    const rawFlag = parts[1];
+    if (!rawFlag || !RESTRICTED_FLAGS.has(rawFlag)) {
+      return { valid: false };
+    }
+    expiresAtStr = parts[0];
+    flag = rawFlag as RestrictedTokenFlag;
+    providedSig = parts[2];
+  }
+
+  if (!expiresAtStr || !providedSig || !/^\d+$/.test(expiresAtStr)) {
+    return { valid: false };
+  }
+
+  const expiresAt = Number(expiresAtStr);
+  if (!Number.isSafeInteger(expiresAt) || nowMs > expiresAt) {
+    return { valid: false };
+  }
+
+  const message = buildRatingMessage(expiresAt, payload, flag);
+  const expectedBytes = await computeHmacSha256(
+    textEncoder.encode(secret),
+    message
+  );
+  if (!timingSafeEqual(providedSig, bytesToHex(expectedBytes))) {
+    return { valid: false };
+  }
+
+  if (!flag) {
+    return {
+      valid: true,
+      source: "user",
+      hasScreenshots: false,
+    };
+  }
+
+  const decoded = decodeRestrictedFlag(flag);
+  return {
+    valid: true,
+    source: decoded.source,
+    hasScreenshots: decoded.hasScreenshots,
+  };
+}
+
+/**
+ * Verifies a signed rating token against its expected payload (including optional source/hasScreenshots), secret, and expiration time.
  */
 export async function verifyRatingToken(
   token: string,
@@ -114,27 +240,20 @@ export async function verifyRatingToken(
   secret: string,
   nowMs: number = Date.now()
 ): Promise<boolean> {
-  if (!token || !secret) return false;
-
-  const parts = token.split(".");
-  if (parts.length !== 2) return false;
-
-  const [expiresAtStr, providedSig] = parts;
-  if (!expiresAtStr || !providedSig || !/^\d+$/.test(expiresAtStr)) {
-    return false;
-  }
-
-  const expiresAt = Number(expiresAtStr);
-  if (!Number.isSafeInteger(expiresAt) || nowMs > expiresAt) {
-    return false;
-  }
-
-  const message = buildRatingMessage(expiresAt, payload);
-  const expectedBytes = await computeHmacSha256(
-    textEncoder.encode(secret),
-    message
+  const result = await verifyAndExtractRatingToken(
+    token,
+    payload,
+    secret,
+    nowMs
   );
-  return timingSafeEqual(providedSig, bytesToHex(expectedBytes));
+  if (!result.valid) return false;
+
+  const expectedSource: OpenerSource = payload.source ?? "user";
+  const expectedScreenshots = Boolean(payload.hasScreenshots);
+  return (
+    result.source === expectedSource &&
+    result.hasScreenshots === expectedScreenshots
+  );
 }
 
 function isTimestampWithinWindow(

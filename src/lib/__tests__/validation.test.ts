@@ -546,11 +546,12 @@ describe("parseSavedSearchParams", () => {
     });
   });
 
-  it("accepts valid tab values and falls back to 'my' for unknown values", () => {
+  it("accepts valid tab values ('my', 'ai', 'bookmarked') and falls back to 'my' for unknown values", () => {
     expect(parseSavedSearchParams({ tab: "my" }).tab).toBe("my");
+    expect(parseSavedSearchParams({ tab: "ai" }).tab).toBe("ai");
     expect(parseSavedSearchParams({ tab: "bookmarked" }).tab).toBe("bookmarked");
 
-    for (const invalidTab of ["", "all", "explore", "BOOKMARKED", "invalid"]) {
+    for (const invalidTab of ["", "all", "explore", "AI", "BOOKMARKED", "invalid"]) {
       expect(parseSavedSearchParams({ tab: invalidTab }).tab).toBe("my");
     }
   });

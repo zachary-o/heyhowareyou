@@ -59,6 +59,8 @@ function makeOpener(
     created_at: `2026-01-${String(((index - 1) % 28) + 1).padStart(2, "0")}T12:00:00.000Z`,
     bookmark_count: 0,
     earn_back_high_water: 0,
+    source: "user",
+    has_screenshots: false,
     ...overrides,
   };
 }
@@ -428,6 +430,62 @@ describe("getSavedOpenersPage", () => {
         expect(result.items[0]?.id).toBe(expectedFirstId);
       }
     );
+  });
+
+  describe('tab = "ai"', () => {
+    it("separates AI-suggested openers from user-written openers and returns accurate myCount/aiCount/bookmarkedCount", async () => {
+      const userOpeners = [
+        makeOpener(1, { user_id: "user_123", source: "user" }),
+        makeOpener(2, { user_id: "user_123", source: "user" }),
+      ];
+      const aiOpeners = [
+        makeOpener(3, {
+          user_id: "user_123",
+          source: "ai",
+          score: 9,
+          text: "AI rewrite about pour-over coffee",
+        }),
+        makeOpener(4, {
+          user_id: "user_123",
+          source: "ai",
+          score: 8,
+          text: "AI rewrite about two truths and a lie",
+        }),
+        makeOpener(5, {
+          user_id: "user_123",
+          source: "ai",
+          score: 8,
+          text: "AI rewrite about weekend coffee spot",
+        }),
+      ];
+
+      const { queryCalls } = setupSupabaseMock({
+        openers: [...userOpeners, ...aiOpeners],
+      });
+
+      const result = await getSavedOpenersPage("user_123", {
+        tab: "ai",
+        q: "coffee",
+      });
+
+      expect(result.tab).toBe("ai");
+      expect(result.myCount).toBe(2);
+      expect(result.aiCount).toBe(3);
+      expect(result.bookmarkedCount).toBe(0);
+      expect(result.totalCount).toBe(2);
+      expect(result.items.map((item) => item.id)).toEqual([
+        aiOpeners[2]!.id,
+        aiOpeners[0]!.id,
+      ]);
+
+      const aiListQuery = queryCalls.find(
+        (call) =>
+          call.table === "openers" &&
+          call.ranges.length > 0 &&
+          call.eqFilters.some(([col, val]) => col === "source" && val === "ai")
+      );
+      expect(aiListQuery).toBeDefined();
+    });
   });
 
   describe('tab = "bookmarked"', () => {

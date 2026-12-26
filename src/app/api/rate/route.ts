@@ -1,6 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
-import { FULL_CONTEXT_COST } from "@/consts";
+import { FULL_CONTEXT_COST, MIN_PUBLIC_SCORE } from "@/consts";
 import {
   deductUserCredits,
   getRatingSigningSecret,
@@ -10,15 +10,21 @@ import {
   refundUserCredits,
 } from "@/lib/api-helpers";
 import { signRatingToken } from "@/lib/crypto";
+import {
+  getRestrictedOpenerFingerprint,
+  recordRestrictedOpenerFingerprint,
+} from "@/lib/opener-fingerprint";
 import { checkRateLimit, getClientIp } from "@/lib/ratelimit";
 import { validateRateRequest } from "@/lib/validation";
 import { rateOpenerWithAI } from "@/services/ai";
+import type { OpenerSource } from "@/types";
 
 export async function POST(req: NextRequest) {
   const parsed = await parseAndValidate(req, validateRateRequest);
   if (!parsed.ok) return parsed.response;
 
   const { opener, mode, app, screenshots } = parsed.data;
+  const requestHasScreenshots = screenshots.length > 0;
   const { userId } = await auth();
 
   if (mode === "full" && !userId) {
@@ -46,18 +52,35 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const aiResult = await rateOpenerWithAI({
-      opener,
-      mode,
-      app,
-      screenshots,
-    });
+    const [aiResult, matchedKind] = await Promise.all([
+      rateOpenerWithAI({
+        opener,
+        mode,
+        app,
+        screenshots,
+      }),
+      getRestrictedOpenerFingerprint(opener),
+    ]);
+
+    if (requestHasScreenshots && matchedKind !== "ai") {
+      await recordRestrictedOpenerFingerprint(opener, "screenshot");
+    }
+
+    const source: OpenerSource = matchedKind === "ai" ? "ai" : "user";
+    const hasScreenshots =
+      requestHasScreenshots || matchedKind === "screenshot";
+    const canPublish =
+      aiResult.score >= MIN_PUBLIC_SCORE &&
+      source === "user" &&
+      !hasScreenshots;
 
     const ratingToken = await signRatingToken(
       {
         opener,
         score: aiResult.score,
         feedback: aiResult.feedback,
+        source,
+        hasScreenshots,
       },
       signingSecret
     );
@@ -67,6 +90,9 @@ export async function POST(req: NextRequest) {
       verdict: aiResult.verdict,
       feedback: aiResult.feedback,
       ratingToken,
+      source,
+      hasScreenshots,
+      canPublish,
     });
   } catch (error: unknown) {
     console.error(
