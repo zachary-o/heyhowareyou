@@ -1,5 +1,6 @@
 import CopyToClipboard from "@/components/CopyToClipboard";
 import { DatingAppIcon } from "@/components/DatingAppIcon";
+import { PageHeader } from "@/components/PageHeader";
 import {
   BLOG_INDEX_DESCRIPTION,
   type BlogCtaBlock,
@@ -9,7 +10,7 @@ import {
 } from "@/lib/blog";
 import { buildBlogPostJsonLd, serializeJsonLd } from "@/lib/seo";
 import { SITE_NAME, buildPublicPageMetadata } from "@/lib/site";
-import { getScoreColor } from "@/utils";
+import { getScoreTier } from "@/utils";
 import { ChevronDown } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -56,22 +57,21 @@ function formatIsoDate(isoDate: string): string {
 
 function CheckerCtaCard({ cta, href }: { cta: BlogCtaBlock; href: string }) {
   return (
-    <aside className="rounded-2xl border border-pink-500/25 bg-pink-500/8 backdrop-blur-xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <aside className="rounded-2xl border border-accent-flame-border bg-accent-flame-soft p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div className="space-y-1">
         <p
-          className="text-lg sm:text-xl font-bold text-white/95"
+          className="text-lg sm:text-xl font-bold text-text-primary"
           style={{ fontFamily: "var(--font-serif)", letterSpacing: "-0.02em" }}
         >
           {cta.heading}
         </p>
-        <p className="text-xs sm:text-sm text-white/60 leading-relaxed">
+        <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
           {cta.description}
         </p>
       </div>
       <Link
         href={href}
-        className="inline-flex items-center justify-center shrink-0 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white transition-opacity hover:opacity-95"
-        style={{ background: "var(--accent-gradient)" }}
+        className="inline-flex items-center justify-center shrink-0 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-accent-flame text-bg-surface hover:bg-accent-flame-hover transition-colors"
       >
         {cta.buttonLabel}
       </Link>
@@ -104,67 +104,63 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
-      <article className="relative z-10 w-full max-w-2xl space-y-10 text-left">
-        {/* Breadcrumb (matches BreadcrumbList JSON-LD) */}
-        <nav aria-label="Breadcrumb" className="text-xs text-white/40">
-          <ol className="flex flex-wrap items-center gap-1.5">
-            <li>
-              <Link href="/" className="hover:text-white/75 transition-colors">
-                {SITE_NAME}
-              </Link>
-            </li>
-            <li aria-hidden="true" className="text-white/20">
-              /
-            </li>
-            <li>
-              <Link
-                href="/blog"
-                className="hover:text-white/75 transition-colors"
-              >
-                Blog
-              </Link>
-            </li>
-            <li aria-hidden="true" className="text-white/20">
-              /
-            </li>
-            <li className="text-white/70 font-medium truncate max-w-[16rem] sm:max-w-xs">
-              {post.title}
-            </li>
-          </ol>
-        </nav>
+      <article className="w-full text-left">
+        <PageHeader
+          title={post.title}
+          subtitle={post.excerpt}
+          className="pb-6 border-b border-border-subtle mb-10"
+        >
+          <div className="mt-4 space-y-2.5">
+            {/* Breadcrumb (matches BreadcrumbList JSON-LD) */}
+            <nav aria-label="Breadcrumb" className="text-xs text-text-muted">
+              <ol className="flex flex-wrap items-center gap-1.5">
+                <li>
+                  <Link
+                    href="/"
+                    className="hover:text-text-primary transition-colors"
+                  >
+                    {SITE_NAME}
+                  </Link>
+                </li>
+                <li aria-hidden="true" className="text-text-muted">
+                  /
+                </li>
+                <li>
+                  <Link
+                    href="/blog"
+                    className="hover:text-text-primary transition-colors"
+                  >
+                    Blog
+                  </Link>
+                </li>
+                <li aria-hidden="true" className="text-text-muted">
+                  /
+                </li>
+                <li className="text-text-secondary font-medium truncate max-w-[16rem] sm:max-w-xs">
+                  {post.title}
+                </li>
+              </ol>
+            </nav>
 
-        {/* Article header */}
-        <header className="space-y-4 pb-6 border-b border-white/10">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-white/45">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-white/10 bg-white/5 text-[11px] font-medium text-white/80">
-              {post.appTag && <DatingAppIcon app={post.appTag} />}
-              {post.categoryLabel}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>{post.readingTimeMinutes} min read</span>
-            <span aria-hidden="true">·</span>
-            <span>
-              Updated{" "}
-              <time dateTime={post.updatedAt}>
-                {formatIsoDate(post.updatedAt)}
-              </time>
-            </span>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-text-muted">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-border-subtle bg-bg-subtle text-[11px] font-medium text-text-primary">
+                {post.appTag && <DatingAppIcon app={post.appTag} />}
+                {post.categoryLabel}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>{post.readingTimeMinutes} min read</span>
+              <span aria-hidden="true">·</span>
+              <span>
+                Updated{" "}
+                <time dateTime={post.updatedAt}>
+                  {formatIsoDate(post.updatedAt)}
+                </time>
+              </span>
+            </div>
           </div>
+        </PageHeader>
 
-          <h1
-            className="text-3xl sm:text-4xl font-bold text-white tracking-tight leading-tight"
-            style={{
-              fontFamily: "var(--font-serif)",
-              letterSpacing: "-0.03em",
-            }}
-          >
-            {post.title}
-          </h1>
-
-          <p className="text-sm sm:text-base text-white/55 leading-relaxed">
-            {post.excerpt}
-          </p>
-        </header>
+        <div className="space-y-10">
 
         {/* Article sections */}
         <div className="space-y-12">
@@ -172,7 +168,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             <Fragment key={section.id}>
               <section id={section.id} className="space-y-4 scroll-mt-20">
                 <h2
-                  className="text-2xl font-bold text-white/90"
+                  className="text-2xl font-bold text-text-primary"
                   style={{
                     fontFamily: "var(--font-serif)",
                     letterSpacing: "-0.02em",
@@ -184,7 +180,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
                 {section.paragraphs.map((paragraph, pIndex) => (
                   <p
                     key={`${section.id}-p-${pIndex}`}
-                    className="text-sm sm:text-base text-white/65 leading-relaxed"
+                    className="text-sm sm:text-base text-text-secondary leading-relaxed"
                   >
                     {paragraph}
                   </p>
@@ -195,9 +191,9 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
                     {section.bullets.map((bullet) => (
                       <li
                         key={bullet.lead}
-                        className="rounded-xl border border-white/10 bg-white/3 px-4 py-3 text-xs sm:text-sm text-white/60 leading-relaxed"
+                        className="rounded-xl border border-border-subtle bg-bg-canvas px-4 py-3 text-xs sm:text-sm text-text-secondary leading-relaxed"
                       >
-                        <span className="font-semibold text-white/85">
+                        <span className="font-semibold text-text-primary">
                           {bullet.lead}{" "}
                         </span>
                         {bullet.body}
@@ -208,128 +204,130 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
 
                 {section.comparisons && section.comparisons.length > 0 && (
                   <div className="space-y-4 pt-2">
-                    {section.comparisons.map((comparison) => (
-                      <div
-                        key={comparison.context}
-                        className="rounded-2xl border border-white/10 bg-white/4 backdrop-blur-xl p-4 sm:p-5 space-y-3"
-                      >
-                        <div className="text-xs text-white/55">
-                          <span className="uppercase tracking-widest text-[10px] font-semibold text-white/35 mr-2">
-                            Profile context
-                          </span>
-                          <span>{comparison.context}</span>
-                        </div>
+                    {section.comparisons.map((comparison) => {
+                      const weakTier = getScoreTier(comparison.weakScore);
+                      const strongTier = getScoreTier(comparison.strongScore);
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div className="rounded-xl border border-white/10 bg-white/3 p-3.5 flex flex-col justify-between gap-2">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[11px] font-semibold uppercase tracking-widest text-white/40">
-                                Weak opener
-                              </span>
-                              <span
-                                className="text-xs font-bold"
-                                style={{
-                                  color: getScoreColor(comparison.weakScore),
-                                  fontFamily: "var(--font-serif)",
-                                }}
-                              >
-                                {comparison.weakScore}/10
-                              </span>
-                            </div>
-                            <p
-                              className="text-sm text-white/60 italic leading-relaxed"
-                              style={{ fontFamily: "var(--font-serif)" }}
-                            >
-                              &ldquo;{comparison.weakOpener}&rdquo;
-                            </p>
+                      return (
+                        <div
+                          key={comparison.context}
+                          className="rounded-2xl border border-border-subtle bg-bg-surface p-4 sm:p-5 space-y-3"
+                        >
+                          <div className="text-xs text-text-secondary">
+                            <span className="uppercase tracking-widest text-[10px] font-semibold text-text-muted mr-2">
+                              Profile context
+                            </span>
+                            <span>{comparison.context}</span>
                           </div>
 
-                          <div className="rounded-xl border border-white/15 bg-white/6 p-3.5 flex flex-col justify-between gap-2">
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2">
-                                <span className="text-[11px] font-semibold uppercase tracking-widest text-white/70">
-                                  Strong opener
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div className="rounded-xl border border-border-subtle bg-bg-canvas p-3.5 flex flex-col justify-between gap-2">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-semibold uppercase tracking-widest text-text-muted">
+                                  Weak opener
                                 </span>
                                 <span
-                                  className="text-xs font-bold"
+                                  className="px-2 py-0.5 rounded-full text-xs font-bold border"
                                   style={{
-                                    color: getScoreColor(
-                                      comparison.strongScore
-                                    ),
-                                    fontFamily: "var(--font-serif)",
+                                    backgroundColor: weakTier.softBg,
+                                    borderColor: weakTier.softBorder,
+                                    color: weakTier.softText,
                                   }}
                                 >
-                                  {comparison.strongScore}/10
+                                  {comparison.weakScore}/10
                                 </span>
                               </div>
-                              <CopyToClipboard text={comparison.strongOpener} />
+                              <p className="text-sm text-text-secondary leading-relaxed">
+                                &ldquo;{comparison.weakOpener}&rdquo;
+                              </p>
                             </div>
-                            <p
-                              className="text-sm text-white/90 italic leading-relaxed"
-                              style={{ fontFamily: "var(--font-serif)" }}
-                            >
-                              &ldquo;{comparison.strongOpener}&rdquo;
-                            </p>
-                          </div>
-                        </div>
 
-                        <p className="text-xs text-white/50 leading-relaxed pt-0.5">
-                          <span className="font-semibold text-white/70">
-                            Why it works:{" "}
-                          </span>
-                          {comparison.whyItWorks}
-                        </p>
-                      </div>
-                    ))}
+                            <div className="rounded-xl border border-border-bubble bg-bg-bubble p-3.5 flex flex-col justify-between gap-2">
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[11px] font-bold uppercase tracking-widest text-text-primary">
+                                    Strong opener
+                                  </span>
+                                  <span
+                                    className="px-2 py-0.5 rounded-full text-xs font-bold border"
+                                    style={{
+                                      backgroundColor: strongTier.softBg,
+                                      borderColor: strongTier.softBorder,
+                                      color: strongTier.softText,
+                                    }}
+                                  >
+                                    {comparison.strongScore}/10
+                                  </span>
+                                </div>
+                                <CopyToClipboard
+                                  text={comparison.strongOpener}
+                                />
+                              </div>
+                              <p className="text-sm text-text-primary leading-relaxed">
+                                &ldquo;{comparison.strongOpener}&rdquo;
+                              </p>
+                            </div>
+                          </div>
+
+                          <p className="text-xs text-text-secondary leading-relaxed pt-0.5">
+                            <span className="font-semibold text-text-primary">
+                              Why it works:{" "}
+                            </span>
+                            {comparison.whyItWorks}
+                          </p>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
 
                 {section.scoredExamples &&
                   section.scoredExamples.length > 0 && (
                     <div className="space-y-3 pt-2">
-                      {section.scoredExamples.map((item) => (
-                        <div
-                          key={item.opener}
-                          className="rounded-2xl border border-white/10 bg-white/4 backdrop-blur-xl p-4 space-y-2"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <span
-                                className="text-xs font-bold px-2 py-0.5 rounded-full bg-white/6 border border-white/10"
-                                style={{
-                                  color: getScoreColor(item.score),
-                                  fontFamily: "var(--font-serif)",
-                                }}
-                              >
-                                {item.score}/10
-                              </span>
-                              {item.label && (
-                                <span className="text-[11px] uppercase tracking-widest text-white/45 font-semibold">
-                                  {item.label}
+                      {section.scoredExamples.map((item) => {
+                        const tier = getScoreTier(item.score);
+                        return (
+                          <div
+                            key={item.opener}
+                            className="rounded-2xl border border-border-subtle bg-bg-surface p-4 space-y-2"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className="text-xs font-bold px-2.5 py-0.5 rounded-full border"
+                                  style={{
+                                    backgroundColor: tier.softBg,
+                                    borderColor: tier.softBorder,
+                                    color: tier.softText,
+                                  }}
+                                >
+                                  {item.score}/10
                                 </span>
+                                {item.label && (
+                                  <span className="text-[11px] uppercase tracking-widest text-text-muted font-semibold">
+                                    {item.label}
+                                  </span>
+                                )}
+                              </div>
+                              {item.score >= 7 && (
+                                <CopyToClipboard text={item.opener} />
                               )}
                             </div>
-                            {item.score >= 7 && (
-                              <CopyToClipboard text={item.opener} />
-                            )}
+                            <p className="text-sm sm:text-base text-text-primary leading-relaxed">
+                              &ldquo;{item.opener}&rdquo;
+                            </p>
+                            <p className="text-xs text-text-secondary leading-relaxed">
+                              {item.note}
+                            </p>
                           </div>
-                          <p
-                            className="text-sm sm:text-base text-white/90 italic leading-relaxed"
-                            style={{ fontFamily: "var(--font-serif)" }}
-                          >
-                            &ldquo;{item.opener}&rdquo;
-                          </p>
-                          <p className="text-xs text-white/50 leading-relaxed">
-                            {item.note}
-                          </p>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
 
                 {section.callout && (
-                  <div className="rounded-xl border border-purple-500/25 bg-purple-500/8 px-4 py-3.5 text-xs sm:text-sm text-white/75 leading-relaxed">
-                    <span className="font-semibold text-purple-200 mr-1.5">
+                  <div className="rounded-xl border border-accent-flame-border bg-accent-flame-soft px-4 py-3.5 text-xs sm:text-sm text-text-secondary leading-relaxed">
+                    <span className="font-semibold text-accent-flame mr-1.5">
                       {section.callout.label}:
                     </span>
                     {section.callout.text}
@@ -348,7 +346,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         {post.faq && post.faq.length > 0 && (
           <section className="space-y-4 pt-2">
             <h2
-              className="text-2xl font-bold text-white/90"
+              className="text-2xl font-bold text-text-primary"
               style={{
                 fontFamily: "var(--font-serif)",
                 letterSpacing: "-0.02em",
@@ -360,16 +358,16 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
               {post.faq.map((item) => (
                 <details
                   key={item.question}
-                  className="group rounded-2xl border border-white/10 bg-white/4 backdrop-blur-xl transition-colors open:border-white/20 open:bg-white/6"
+                  className="group rounded-2xl border border-border-subtle bg-bg-surface transition-colors open:border-[#cbb69d] open:bg-bg-bubble"
                 >
-                  <summary className="flex items-center justify-between gap-4 px-5 py-4 cursor-pointer list-none text-sm font-medium text-white/85 hover:text-white transition-colors [&::-webkit-details-marker]:hidden">
+                  <summary className="flex items-center justify-between gap-4 px-5 py-4 cursor-pointer list-none text-sm font-semibold text-text-primary transition-colors [&::-webkit-details-marker]:hidden">
                     <span>{item.question}</span>
                     <ChevronDown
                       aria-hidden="true"
-                      className="w-4 h-4 shrink-0 text-white/40 transition-transform duration-200 group-open:rotate-180"
+                      className="w-4 h-4 shrink-0 text-text-muted transition-transform duration-200 group-open:rotate-180"
                     />
                   </summary>
-                  <p className="px-5 pb-4 text-xs sm:text-sm text-white/55 leading-relaxed">
+                  <p className="px-5 pb-4 text-xs sm:text-sm text-text-secondary leading-relaxed">
                     {item.answer}
                   </p>
                 </details>
@@ -385,10 +383,10 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         {relatedPosts.length > 0 && (
           <section
             aria-label="More dating opener guides"
-            className="pt-8 border-t border-white/10 space-y-4"
+            className="pt-8 border-t border-border-subtle space-y-4"
           >
             <h2
-              className="text-xl font-bold text-white/90"
+              className="text-xl font-bold text-text-primary"
               style={{
                 fontFamily: "var(--font-serif)",
                 letterSpacing: "-0.02em",
@@ -402,16 +400,16 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
                 <Link
                   key={related.slug}
                   href={`/blog/${related.slug}`}
-                  className="group rounded-xl border border-white/10 bg-white/4 hover:border-white/25 hover:bg-white/6 p-4 transition-all space-y-1.5"
+                  className="group rounded-xl border border-border-subtle bg-bg-surface hover:border-[#cbb69d] hover:bg-bg-subtle p-4 transition-all space-y-1.5"
                 >
-                  <div className="flex items-center gap-1.5 text-[11px] text-white/45">
+                  <div className="flex items-center gap-1.5 text-[11px] text-text-muted">
                     {related.appTag && <DatingAppIcon app={related.appTag} />}
                     <span>{related.categoryLabel}</span>
                     <span aria-hidden="true">·</span>
                     <span>{related.readingTimeMinutes} min</span>
                   </div>
                   <p
-                    className="text-sm font-bold text-white/85 group-hover:text-white transition-colors leading-snug"
+                    className="text-sm font-bold text-text-primary group-hover:text-text-primary transition-colors leading-snug"
                     style={{ fontFamily: "var(--font-serif)" }}
                   >
                     {related.title}
@@ -421,6 +419,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             </div>
           </section>
         )}
+        </div>
       </article>
     </>
   );

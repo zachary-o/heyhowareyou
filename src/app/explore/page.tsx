@@ -1,5 +1,8 @@
 import ExploreUnlockPending from "@/components/ExploreUnlockPending";
+import { FlameIcon } from "@/components/FlameIcon";
+import { PageHeader } from "@/components/PageHeader";
 import TopOpener from "@/components/TopOpener";
+import { Button } from "@/components/ui/button";
 import { MIN_PUBLIC_SCORE } from "@/consts";
 import { supabaseServer } from "@/lib/supabase-server";
 import { OpenerType } from "@/types";
@@ -76,72 +79,62 @@ export default async function ExplorePage({
   }
 
   return (
-    <div className="relative z-10 w-full max-w-lg pt-16 pb-12">
+    <div className="w-full">
       {showSuccessBanner && (
         <div
           role="status"
-          className="mb-6 rounded-2xl border border-green-400/25 bg-green-400/10 px-4 py-3 text-left text-xs sm:text-sm text-white/90 backdrop-blur-xl"
+          className="mb-6 rounded-2xl border border-score-strong-border bg-score-strong-soft px-4 py-3 text-left text-xs sm:text-sm"
         >
-          <p className="font-semibold text-green-300">
-            ⚡ Access unlocked — welcome to Top Openers!
+          <p className="font-semibold text-score-strong-text">
+            Access unlocked — welcome to Top Openers!
           </p>
-          <p className="text-xs text-white/60 mt-0.5">
+          <p className="text-xs text-text-secondary mt-0.5">
             Your lifetime access is now active. Browse and bookmark your
             favorites below.
           </p>
         </div>
       )}
 
+      <PageHeader
+        title={
+          <span className="inline-flex items-center gap-2.5">
+            Top Openers
+            <FlameIcon size={28} className="text-accent-flame" />
+          </span>
+        }
+        subtitle={`Battle-tested openers rated ${MIN_PUBLIC_SCORE}+ that actually get replies.`}
+      />
+
       {openers.length === 0 ? (
-        <div className="text-center pt-16">
-          <p className="text-4xl mb-3">🏜️</p>
+        <div className="rounded-2xl border border-border-subtle bg-bg-surface py-12 px-4 text-center">
           <p
-            className="text-white/60 text-lg mb-2"
-            style={{ fontFamily: "var(--font-serif)" }}
+            className="font-serif text-text-primary text-xl font-bold mb-2"
+            style={{ letterSpacing: "-0.02em" }}
           >
             {page > 1 ? "No more openers on this page" : "No public openers yet"}
           </p>
-          <p className="text-white/30 text-sm mb-6">
+          <p className="text-text-secondary text-sm mb-6">
             {page > 1
               ? "Head back to see earlier top-rated openers."
               : "Be the first — rate an opener and share it with others."}
           </p>
           <div className="flex items-center justify-center gap-3">
             {page > 1 && (
-              <Link
-                href={page === 2 ? "/explore" : `/explore?page=${page - 1}`}
-                className="text-xs text-white/70 hover:text-white transition-colors px-4 py-2 rounded-xl border border-white/10 hover:bg-white/5"
-              >
-                ← Previous
-              </Link>
+              <Button asChild variant="outline">
+                <Link
+                  href={page === 2 ? "/explore" : `/explore?page=${page - 1}`}
+                >
+                  ← Previous
+                </Link>
+              </Button>
             )}
-            <Link
-              href="/"
-              className="text-xs font-semibold text-white px-4 py-2 rounded-xl transition-opacity hover:opacity-90"
-              style={{ background: "var(--accent-gradient)" }}
-            >
-              Rate an opener →
-            </Link>
+            <Button asChild variant="flame">
+              <Link href="/">Check an opener →</Link>
+            </Button>
           </div>
         </div>
       ) : (
         <>
-          <div className="mb-8 text-center">
-            <h1
-              className="text-3xl font-bold text-white mb-2"
-              style={{
-                fontFamily: "var(--font-serif)",
-                letterSpacing: "-0.03em",
-              }}
-            >
-              Top Openers 🔥
-            </h1>
-            <p className="text-white/40 text-sm">
-              Battle-tested openers rated {MIN_PUBLIC_SCORE}+ that actually get
-              replies
-            </p>
-          </div>
-
           <div className="flex flex-col gap-4">
             {openers.map((opener) => (
               <TopOpener
@@ -159,25 +152,23 @@ export default async function ExplorePage({
               className="mt-8 flex items-center justify-between gap-4"
             >
               {page > 1 ? (
-                <Link
-                  href={page === 2 ? "/explore" : `/explore?page=${page - 1}`}
-                  className="text-xs text-white/70 hover:text-white transition-colors px-4 py-2 rounded-xl border border-white/10 hover:bg-white/5"
-                >
-                  ← Previous
-                </Link>
+                <Button asChild variant="outline">
+                  <Link
+                    href={page === 2 ? "/explore" : `/explore?page=${page - 1}`}
+                  >
+                    ← Previous
+                  </Link>
+                </Button>
               ) : (
                 <span />
               )}
 
-              <span className="text-xs text-white/30">Page {page}</span>
+              <span className="text-xs text-text-muted">Page {page}</span>
 
               {hasNextPage ? (
-                <Link
-                  href={`/explore?page=${page + 1}`}
-                  className="text-xs text-white/70 hover:text-white transition-colors px-4 py-2 rounded-xl border border-white/10 hover:bg-white/5"
-                >
-                  Next →
-                </Link>
+                <Button asChild variant="outline">
+                  <Link href={`/explore?page=${page + 1}`}>Next →</Link>
+                </Button>
               ) : (
                 <span />
               )}

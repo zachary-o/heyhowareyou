@@ -1,79 +1,77 @@
-# Design System (`heyhowareyou` / Rate My Opener)
+# Design System v2 (`Check My Opener` — «Espresso & Apricot»)
 
-> Статус: Підтверджено як тимчасовий baseline (зафіксовано: поточний дизайн — стандартний початковий UI і згодом буде повністю оновлений; до редизайну дотримуємось цього інвентарю та переходимо на CSS-токени без нового хардкоду hex-кодів).
+> Статус: **Активна дизайн-система (Фаза 5)**. Повністю замінює тимчасовий темний `pink/violet` glassmorphism baseline.
 
-## 1. Філософія та база UI
-- **UI-бібліотека:** `shadcn` (`style: "radix-nova"`, `baseColor: "neutral"`, `iconLibrary: "lucide"`).
-- **Тема:** Темний "glassmorphism" інтерфейс із м'якими неоновими акцентами (`pink-500` → `violet-500` / `#ec4899` → `#8b5cf6`) поверх глибокого темного фону (`#0a0a0f`).
-- **Адаптивність:** Mobile-first (`sm:` 640px, `md:` 768px — `MOBILE_BREAKPOINT` у `src/hooks/use-mobile.ts`), картки обмежені `max-w-lg` або `max-w-2xl` для текстових сторінок.
+## 1. Філософія та Візуальний Характер
+- **Настрій бренду:** Дотепний друг-редактор у теплій крафтовій естетиці (поєднання редакційної колонки та тактильної сірникової коробки *Match + Flames*).
+- **Самобутність:** Жодних фіолетових AI-блобів чи `backdrop-blur` скла, і жодного копіювання монохромної бежево-чорної схеми Hinge. В основі — теплий мигдалево-абрикосовий папір (`#FCF5EC`), глибокий смажений еспресо (`#2A1714`), вогняний акцент (`#E5481E`) та округла харизматична антиква `Fraunces`.
+- **UI-бібліотека:** `shadcn` (`radix-nova`), `lucide-react`, уніфіковані варіанти кнопок у `src/components/ui/button.tsx` та фірмові компоненти `FlameIcon` і `ScoreRuler`.
+- **Адаптивність та швидкодія:** Mobile-first (`sm:` 640px, `md:` 768px), поля вводу не менше `16px` (`text-base`) для запобігання авто-зуму в iOS Safari, відсутність важких фіксованих blur/noise шарів для плавного 60fps скролу на смартфонах.
 
 ---
 
-## 2. Палітра та Токени кольорів
-Семантичні CSS-токени винесені в `src/app/globals.css` (`:root` / `@theme inline`), включно з `--bg-canvas`, `--bg-surface-elevated`, `--bg-glass`, `--border-glass`, `--accent-gradient`, шкалою `--score-*`, `--font-serif` і темними `--sidebar*` токенами, та використовуються компонентами замість розрізнених hex-кодів. **Під час подальшого редизайну (заміни стандартного UI) зміни палітри виконуються централізовано через ці токени в `globals.css`.**
+## 2. Палітра та Семантичні CSS-токени (`src/app/globals.css`)
 
-| Семантичний токен (рекомендовано) | Поточне значення в проєкті | Призначення |
+Усі кольори централізовані через CSS-змінні у `:root` та `@theme inline` в `src/app/globals.css`:
+
+| Семантичний токен | Значення | Призначення |
 | :--- | :--- | :--- |
-| `--bg-canvas` | `#0a0a0f` | Основний фон застосунку (`main`, `AppSidebar`, внутрішнє кільце рейтингу) |
-| `--bg-surface-elevated` | `#1a1a24` / `rgba(10,10,15,0.95)` | Фон вкладених елементів та модалок (`SavedOpener`, `BuyFlamesModal`) |
-| `--bg-glass` | `bg-white/4`, `bg-white/5`, `bg-white/6` | Напівпрозорі картки з `backdrop-blur-xl` |
-| `--border-glass` | `border-white/10`, `border-white/20` | Контури карток, кнопок, розділювачів (`bg-white/5`, `bg-white/10`) |
-| `--text-primary` | `text-white`, `text-white/90`, `text-white/80` | Заголовки, основний текст опенера та фідбеку |
-| `--text-secondary` | `text-white/60`, `text-white/50`, `text-white/40` | Описи, підписи, неактивні пункти меню |
-| `--text-muted` | `text-white/30`, `text-white/20`, `text-white/15` | Плейсхолдери, лічильники, підказки, футер |
-| `--accent-gradient` | `linear-gradient(135deg, #ec4899, #8b5cf6)` | Головні CTA (Rate, Buy Flames, Get Access, Most popular) |
-| `--accent-pink` | `#ec4899` / `rgb(249,168,212)` | Виділення `Full context`, популярного паку, закладок |
-| `--accent-violet` | `#8b5cf6` / `purple-500` | Бейджі `Improve`, власних карток у Explore (`violet-500/20`) |
-| `--score-weak` | `#ff4d4d` (`score <= 3`) | Оцінка слабких опенерів (`getScoreColor`) |
-| `--score-average` | `#f5a623` (`score 4..6`) | Оцінка середніх опенерів (`getScoreColor`) |
-| `--score-strong` | `#4ade80` (`score >= 7`) | Оцінка сильних опенерів (`getScoreColor`), статус онлайн-індикаторів |
-| `--status-error` | `text-red-400/80` / `text-red-400/70` | Повідомлення про помилки |
+| `--bg-canvas` | `#FCF5EC` | Основний фон застосунку, `AppHeader`, `Sheet` мобільного меню |
+| `--bg-surface` | `#FFFDF9` | Картки чекера, тарифів, збережених опенерів, статей блогу та модалок |
+| `--bg-bubble` | `#F6EBDD` | М'який бабл поля вводу опенера та цитат повідомлень |
+| `--bg-subtle` | `#F7EFE4` | Підкладка `Secondary`-кнопок (Варіант B), перемикачів режимів, FAQ |
+| `--bg-subtle-hover` | `#EFE2D0` | Hover-стан `Secondary`-кнопок та інтерактивних плашок |
+| `--border-subtle` | `#E4D3BC` | Контури карток (`1px`), розділювачі секцій, рамки шапки й футера |
+| `--border-bubble` | `#EADBC8` | Делікатний контур бабла повідомлення |
+| `--border-strong` | `#2A1714` | Контур `1.5px` для `Secondary`-кнопок (Варіант B) та активних контролів |
+| `--text-primary` | `#2A1714` | Глибокий смажений еспресо — заголовки, основний текст опенерів |
+| `--text-secondary` | `#5C463E` | Описи, текст AI-фідбеку, абзаци SEO-секцій і статей |
+| `--text-muted` | `#8A7267` | Лічильники символів, підписи шкали, хлібні крихти, метадані |
+| `--accent-flame` | `#E5481E` | Вогняний CTA (`Publish`, `Improve`, `Buy Flames`, `Get Access`) |
+| `--accent-flame-hover` | `#D13E16` | Hover-стан вогняних кнопок |
+| `--accent-flame-soft` | `#FDEBE4` | Світла підкладка бейджів Flames, популярного паку (`35 Flames`) та рерайтів |
+| `--accent-flame-border` | `#F3C3B1` | Контур світлих бейджів Flames та карток рерайтів |
+| `--score-weak` | `#E03131` | Яскравий червоний для оцінок `1–3` (усі активні поділки лінійки + цифра) |
+| `--score-weak-soft` | `#FEE2E2` | Фон бейджа `1–3` (`--score-weak-border: #FECACA`, `--score-weak-text: #B91C1C`) |
+| `--score-average` | `#EA7A14` | Яскравий помаранчевий для оцінок `4–6` (усі активні поділки + цифра) |
+| `--score-average-soft` | `#FEF3C7` | Фон бейджа `4–6` (`--score-average-border: #FDE68A`, `--score-average-text: #B45309`) |
+| `--score-strong` | `#16A34A` | Соковитий смарагдово-зелений для оцінок `7–10` (усі активні поділки + цифра) |
+| `--score-strong-soft` | `#DCFCE7` | Фон бейджа `7–10` (`--score-strong-border: #BBF7D0`, `--score-strong-text: #15803D`) |
+| `--score-track` | `#EAE0D2` | Незаповнені поділки 10-дільної шкали-лінійки |
 
 ---
 
-## 3. Типографіка, відступи та геометрія
-- **Шрифти:**
-  - **Sans (`--font-sans`):** `Geist` (`next/font/google`) — інтерфейсні підписи, кнопки, навігація, фідбек.
-  - **Display / Editorial (`--font-serif` → `Georgia, serif`):** заголовки `h1`/`h2`, тексти опенерів у `textarea` та картках, числові значення рейтингу та ціни (з `letter-spacing: -0.03em` для великих заголовків), підключена через CSS-токен `--font-serif` у `globals.css`.
-- **Радіуси (`border-radius`):**
-  - Картки / модалки: `rounded-2xl`
-  - Кнопки / блоки опцій: `rounded-xl`
-  - Малі кнопки / теги / бейджі: `rounded-lg` або `rounded-full` (пілюлі)
-- **Сітка відступів:** кратна `4px` (Tailwind scale: `p-4`, `p-5`, `p-6`, `gap-2`, `gap-3`, `gap-4`, `mb-4`, `mb-8`, `mb-10`).
-- **Фон і глибина:** `Blobs.tsx` (`fixed inset-0 z-0`, три розмиті радіальні сфери `pink-600/10`, `violet-600/10`, `rose-500/5` + SVG `feTurbulence` noise з `opacity-[0.03]`).
+## 3. Типографіка та Геометрія
+- **Шрифтова пара (`next/font/google` у `src/app/layout.tsx`):**
+  - **Display / Editorial (`--font-serif` → `Fraunces`):** логотип `Check My Opener`, заголовки `h1`/`h2`, великі цифри оцінки `1–10` та ціни пакетів (`letter-spacing: -0.02em` / `-0.03em`).
+  - **UI & Message Body (`--font-sans` → `DM Sans`):** інтерфейсні елементи, навігація, **тексти опенерів у баблі вводу та картках** (`16px` мінімум в інпутах), AI-фідбек, статті блогу.
+- **Геометрія та радіуси:**
+  - Картки / модалки: `rounded-2xl` з теплою делікатною тінню `0 10px 26px -16px rgba(42, 23, 20, 0.12)`.
+  - Поля вводу опенерів та блоки цитат/рерайтів: симетричні `rounded-xl` (концентрично вкладені у зовнішні картки `rounded-2xl`).
+  - Кнопки / таби / інпути: `rounded-xl`.
+  - Бейджі / пілюлі додатків та Flames: `rounded-full`.
 
 ---
 
-## 4. Інвентар компонентів (Component Registry)
+## 4. Стандарти Компонентів
 
-### 4.1. Базові примітиви (`src/components/ui/` — shadcn/ui)
-Усі базові інтерактивні елементи мають братися з цієї директорії або додаватись через `shadcn`:
-- `Button` (`src/components/ui/button.tsx`)
-- `Dialog`, `DialogContent`, `DialogTitle`, `DialogDescription` (`src/components/ui/dialog.tsx`)
-- `Input` (`src/components/ui/input.tsx`)
-- `Separator` (`src/components/ui/separator.tsx`)
-- `Sheet` (`src/components/ui/sheet.tsx`)
-- `Sidebar`, `SidebarProvider`, `SidebarTrigger`, `SidebarContent`, `SidebarFooter`, `SidebarGroup`, `SidebarMenu`, `SidebarMenuButton`, `SidebarMenuItem` (`src/components/ui/sidebar.tsx`)
-- `Skeleton` (`src/components/ui/skeleton.tsx`)
-- `Toaster` (`src/components/ui/sonner.tsx` — глобальні toast-нотифікації на базі `sonner`)
-- `Tooltip`, `TooltipProvider` (`src/components/ui/tooltip.tsx`)
+### 4.1. Фірмові примітиви
+- **`FlameIcon` (`src/components/FlameIcon.tsx`):** векторна SVG-іконка полум'я (`fill="currentColor"`), що замінює системний емодзі `🔥` в UI-інтерфейсі. На вогняних кнопках (`variant="flame"`) рендериться кремово-білою (`#FFFDF9`), на світлих бейджах — вогняною (`#E5481E`).
+- **`ScoreRuler` (`src/components/ScoreRuler.tsx`):** 10-дільна шкала-лінійка оцінки `1–10`. Усі активні поділки (`1..score`) фарбуються однорідно в колір свого рівня (`--score-weak`, `--score-average`, `--score-strong`). Підтримує `variant="full"` (головний екран результату) та `variant="compact"` (картки у `/saved` і `/explore`).
+- **`Button` (`src/components/ui/button.tsx` — Варіант B):**
+  - `flame`: вогняна кнопка `#E5481E` (hover `#D13E16`), текст та іконки `#FFFDF9` (для `Publish & Earn`, `Improve`, `Buy Flames`, `Get Access`).
+  - `default`: глибокий еспресо `#2A1714` (hover `#3D231E`), текст `#FFFDF9` (для базового сабміту `Check Opener →`).
+  - `secondary`: тепла підкладка `#F7EFE4` (hover `#EFE2D0`) + контур `1.5px solid #2A1714`, текст `#2A1714` (для `Save Opener`, `Try another opener`).
+  - `outline`: `#FFFDF9` + бордер `1px solid #E4D3BC` (hover `#F7EFE4`) для другорядних дій та пагінації.
+  - `ghost`, `destructive`, `link`.
 
-> **Технічний борг UI:** Частина специфічних інтерактивних кнопок у продуктових компонентах поки стилізована під тимчасовий візуальний дизайн. Під час запланованого редизайну їх слід уніфікувати через `Button` або явні стилізовані варіанти згідно з новою дизайн-системою.
+### 4.2. Каркас навігації, сітка заголовків та сторонні поверхні
+- **`PageHeader` (`src/components/PageHeader.tsx`):** єдиний лівосторонній заголовок `h1` (`Fraunces`) + підзаголовок на всіх маршрутах усередині спільної колонки `max-w-2xl` без `justify-center`, щоб при переходах між сторінками заголовок завжди стартував у тій самій координаті `(X, Y)`.
+- **`AppHeader` (`src/components/AppHeader.tsx`):** єдина sticky верхня шапка (`#FCF5EC/92` з `border-b border-[#E4D3BC]`), логотип `Check My Opener` (веде на головну `/`, без дублюючого пункту `Checker`), десктопні посилання (`Top Openers`, `My Openers`, `Pricing`, `Blog`), клікабельна пілюля балансу Flames (`FLAMES_UPDATED_EVENT`, відкриває `BuyFlamesModal`), Clerk профіль/вхід та мобільне меню на базі `Sheet`.
+- **`AppFooter` (`src/components/AppFooter.tsx`):** редакційний підвал із перелінковкою чекерів додатків, блогу, порад, тарифів та правових сторінок (`Terms`, `Refund Policy`, `Privacy`).
+- **Сторонні оверлеї та бренд-ассети:** `Paddle.Checkout` (`theme: "light"`), `Sonner Toaster` (`theme="light"`), `ClerkProvider` (теплі світлі змінні `Espresso & Apricot`), `opengraph-image.tsx` (`1200×630` на `#FCF5EC` із двома 10-дільними лінійками `2/10 → 9/10`), `apple-icon.tsx` (`#FFFDF9` полум'я на `#E5481E`) та `manifest.ts` (`#FCF5EC`).
 
-### 4.2. Доменні та спільні компоненти (`src/components/`)
-- `AppSidebar` — навігаційний сайдбар (`collapsible="icon"`, на десктопі при згортанні залишає прозорий rail з іконками поверх `Blobs` через `group-data-[collapsible=icon]:bg-transparent`; посилання на `/`, `/saved`, `/explore`, `/pricing`, `/tips`, футер із Clerk sign-in/out та правовими сторінками).
-- `MobileHeader` — sticky мобільна шапка (`md:hidden sticky top-0 z-30`): ліворуч `SidebarTrigger` + `SITE_NAME`, праворуч для авторизованих користувачів статичний індикатор `🔥 {credits}` при позитивному балансі або кнопка `🔥 Buy Flames` при `0` (синхронізується через `FLAMES_UPDATED_EVENT`), для гостей — кнопка входу.
-- `Blobs` — фіксований (`fixed inset-0 z-0`) декоративний фоновий шар (`pointer-events-none`, `aria-hidden="true"`).
-- `BuyFlamesModal` — модалка купівлі пакетів Flames поверх `Dialog`.
-- `CopyToClipboard` — кнопка копіювання тексту з іконками `Copy` / `Check` (`lucide-react`).
-- `HomeClient` — головний екран оцінки опенера (режими `basic`/`full`, вибір додатку, завантаження до 3 скріншотів, кільце оцінки, `Improve`, `Save`, `Share`).
-- `PricingClient` — вітрина пакетів `FLAME_PACKS` та разового доступу `Top Openers`.
-- `SavedClient` — клієнт сторінки `/saved` із вкладками (`My Openers`, `Bookmarked`), пошуком `Input`, сортуванням (кастомний шеврон `ChevronDown`), пагінацією (`20` на сторінку), інформаційним блоком для автора та модалками підтвердження на базі `Dialog`.
-- `SavedOpener` — картка опенера в `/saved` із кільцем балу, тоглом публічності, прогрес-баром earn-back та діями видалення / зняття закладки.
-- `TopLoadingBar` — глобальна верхня градієнтна смужка прогресу (`fixed top-0 z-50`, `--accent-gradient`) при навігації по маршрутах та транзішнах фільтрів.
-- `TopOpener` — картка публічного опенера в `/explore` з бейджем `yours`, кнопкою закладки і `CopyToClipboard`.
-
-### 4.3. Правила станів (UI States) та доступності (a11y)
-- Кожен асинхронний екран/дія повинен мати явні стани: **Loading** (`Skeleton` або спінер), **Empty State** (іконка + заголовок + підказка/CTA), **Error State** (помітне повідомлення з можливістю повторити) та **Success**.
-- Усі кнопки без текстової підписки (наприклад, `CopyToClipboard`, кнопка видалення скріншота, кнопка закладки в `TopOpener`) повинні мати `aria-label`.
-- Інтерактивні елементи використовують семантичні `<button>` / `<a>` з коректними станами фокусу (`focus-visible`).
+### 4.3. Ключові продуктові патерни
+- **Hero та доказ калібрування (`HomeClient`):** під `h1` та двома реченнями підзаголовка (проблема першого повідомлення + як працює чекер) розміщується акцентний бейдж калібрування (`bg-bg-bubble`, `font-bold text-text-primary`, зелений індикатор із м'яким ореолом `ring-score-strong/20`).
+- **Картки AI-рерайтів (`Sharper rewrites` у `HomeClient`):** кожен варіант відображається на підкладці `bg-accent-flame-soft` із власним бейджем оцінки (`7–10`), кнопкою `Save` → `Saved` (миттєве збереження в `My Openers` через підписаний `ratingToken`) та `CopyToClipboard`.
+- **Каталог тарифів (`PricingClient`):** 3-колонкова вітрина пакетів Flames (`sm:grid-cols-3`, популярний пак виділений `border-accent-flame` + `bg-accent-flame-soft`) без дублювання балансу з шапки, плюс контрастний горизонтальний банер `Top Openers` (`bg-text-primary text-bg-surface`).

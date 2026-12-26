@@ -1,11 +1,11 @@
 # Architecture Map (Check My Opener / `heyhowareyou`)
 
-> Статус: **LIVE IN PRODUCTION** (`https://checkmyopener.com`, оновлено після завершення Go-Live Фаз 1–4).
+> Статус: **LIVE IN PRODUCTION** (`https://checkmyopener.com`, оновлено після завершення Go-Live Фаз 1–4 та Фази 5 — повного редизайну UI «Espresso & Apricot»).
 
 ## 1. Загальний огляд та стек
 - **Фреймворк:** Next.js `16.2.1` (App Router, React `19.2.3`, TypeScript `5` у `strict` режимі).
-- **Стилізація та UI:** Tailwind CSS v4 (`@tailwindcss/postcss`), `shadcn` (`radix-nova` стиль), `sonner` (`Toaster`), `lucide-react`, `tw-animate-css`, семантичні CSS-токени в `src/app/globals.css`.
-- **Автентифікація:** Clerk (`@clerk/nextjs` `^7.0.1`) — middleware (`src/middleware.ts`), `ClerkProvider`, `auth()` / `currentUser()` на сервері, `useUser()` / `useClerk()` / `<SignInButton>` на клієнті, синхронізація нових користувачів через Svix webhook (`/api/webhook/clerk`, стартовий баланс `5 Flames`) + ідемпотентна lazy-страховка `ensureUserExists` (`GET /api/credits`, `RootLayout`, `deductUserCredits`).
+- **Стилізація та UI:** Tailwind CSS v4 (`@tailwindcss/postcss`), дизайн-система v2 **«Espresso & Apricot»** (`Fraunces` + `DM Sans` через `next/font/google`, семантичні CSS-токени в `src/app/globals.css`), `shadcn` (`radix-nova` стиль), `sonner` (`Toaster` у світлій темі), `lucide-react`, `tw-animate-css`.
+- **Автентифікація:** Clerk (`@clerk/nextjs` `^7.0.1`) — middleware (`src/middleware.ts`), `ClerkProvider` (світла тема `Espresso & Apricot`), `auth()` / `currentUser()` на сервері, `useUser()` / `useAuth().getToken()` / `useClerk()` / `<SignInButton>` на клієнті, синхронізація нових користувачів через Svix webhook (`/api/webhook/clerk`, стартовий баланс `5 Flames`) + ідемпотентна lazy-страховка `ensureUserExists` (`GET /api/credits`, `RootLayout`, `deductUserCredits`).
 - **База даних:** Supabase (`@supabase/supabase-js` `^2.98.0`) + Supabase CLI (`supabase/`):
   - `src/lib/supabase-server.ts` — серверний клієнт через `SUPABASE_SERVICE_ROLE_KEY` (обходить RLS).
   - `supabase/migrations/0001_initial_schema.sql` — ідемпотентна SQL-міграція таблиць, RLS та атомарних RPC.
@@ -14,7 +14,7 @@
   - **Groq API** (`process.env.GROQ_MODEL`, напр. `qwen/qwen3.8-27b`) — для безкоштовної `basic` оцінки (`/api/rate`) під Upstash Redis rate limit.
   - **OpenRouter API** (`AI_MULTIMODAL_PROVIDER=openrouter`, `OPENROUTER_MODEL=anthropic/claude-sonnet-4.6`) або **Google Gemini API** (`gemini-2.5-flash` зі строгою `responseSchema`) — для **всіх платних дій за Flames**: `full` оцінки (3🔥, `text` + до 3 стиснених скріншотів) та `improve` (2🔥, з або без скріншотів).
   - **Dev Mock (`AI_MOCK=true`)** — режим розробки без реальних викликів AI API (ігнорується в `production`).
-- **Платежі:** Paddle Billing v2 Live API (`PADDLE_ENV=production`, `/transactions` + Paddle.js v2 Overlay через `src/lib/paddle-client.ts`, вебхуки `transaction.completed` із підтримкою `quantity` та рефанди `adjustment.created` / `adjustment.updated` / `transaction.adjusted` із constant-time HMAC SHA-256, timestamp replay check та idempotency через `processed_transactions`).
+- **Платежі:** Paddle Billing v2 Live API (`PADDLE_ENV=production`, `/transactions` + Paddle.js v2 Light Overlay через `src/lib/paddle-client.ts`, вебхуки `transaction.completed` із підтримкою `quantity` та рефанди `adjustment.created` / `adjustment.updated` / `transaction.adjusted` із constant-time HMAC SHA-256, timestamp replay check та idempotency через `processed_transactions`).
 - **Аналітика:** Cloudflare Web Analytics (автоін'єкція на `checkmyopener.com`, 0 cookies) + PostHog cookieless HTTP Capture API (`src/lib/analytics.ts`, `$pageview` + воронка `rate_submitted`, `rate_completed`, `improve_clicked`, `opener_saved`, `opener_shared`, `checkout_started`, серверна `purchase_completed` у Paddle webhook).
 - **Деплой:** Cloudflare Workers через `@opennextjs/cloudflare`, `open-next.config.ts` та `wrangler.toml` (`ratemyopener`, кастомний домен `https://checkmyopener.com`, Cloudflare Email Routing `support@checkmyopener.com`, `compatibility_date = "2025-05-05"`, `nodejs_compat`, `nodejs_compat_populate_process_env`, `global_fetch_strictly_public`, `keep_vars = true`, `[observability.logs]`).
 - **Тестування:** Vitest (`npm test` / `vitest.config.mts`).
@@ -33,8 +33,8 @@ supabase/
 src/
 ├── middleware.ts                 # Clerk middleware для App Router та /api
 ├── app/
-│   ├── layout.tsx                # RootLayout (ClerkProvider, TooltipProvider, SidebarProvider, MobileHeader, Blobs, AnalyticsPageview, Toaster, SITE metadata)
-│   ├── globals.css               # Tailwind v4 + семантичні токени дизайну
+│   ├── layout.tsx                # RootLayout (ClerkProvider зі світлим appearance, Fraunces + DM Sans, AppHeader, AppFooter, AnalyticsPageview, Toaster, SITE metadata)
+│   ├── globals.css               # Tailwind v4 + семантичні токени «Espresso & Apricot»
 │   ├── page.tsx                  # Головна (JSON-LD WebApplication+FAQPage, HomeClient, HomeSeoSection)
 │   ├── hinge-opener-checker/     # Цільова SEO-сторінка чекера під Hinge Prompts & коментарі до метчу
 │   ├── tinder-opener-checker/    # Цільова SEO-сторінка чекера під Tinder first messages & фото-гачки
@@ -57,7 +57,7 @@ src/
 │   └── api/
 │       ├── __tests__/            # Інтеграційні тести API маршрутів (Vitest)
 │       ├── rate/route.ts         # POST: оцінка + rate limit + підписаний ratingToken
-│       ├── improve/route.ts      # POST: 2–3 варіанти з app/screenshots контекстом
+│       ├── improve/route.ts      # POST: 2–3 варіанти з оцінкою 7–10, контекстом app/screenshots та підписаним ratingToken для збереження в My Openers
 │       ├── save/route.ts         # POST: збереження з перевіркою ratingToken
 │       ├── opener/route.ts       # PATCH (is_public >= 7) / DELETE (видалення свого опенера)
 │       ├── bookmark/route.ts     # POST / DELETE: атомарні RPC закладки + earn-back
@@ -74,13 +74,14 @@ src/
 │   ├── ai.ts                     # Інкапсуляція Groq / Gemini / OpenRouter API та AI_MOCK викликів
 │   └── saved.ts                  # Сервіс вибірки, пошуку, сортування та пагінації /saved
 ├── lib/
+│   ├── __tests__/                # Unit-тести утиліт і бібліотек (Vitest)
 │   ├── analytics.ts              # Cookieless PostHog HTTP Capture API (клієнт + серверні події)
 │   ├── api-helpers.ts            # Спільні хелпери auth, JSON, rateLimit, credits
-│   ├── credits-events.ts         # Кастомна подія клієнта FLAMES_UPDATED_EVENT / emitFlamesUpdated
+│   ├── credits-events.ts         # Реактивний стор балансу Flames (useSyncExternalStore), дедуплікований syncCreditsFromServer(getToken) та FLAMES_UPDATED_EVENT
 │   ├── loading-events.ts         # Кастомні події глобального прогрес-бару start/stopGlobalLoading
 │   ├── crypto.ts                 # timingSafeEqual, ratingToken HMAC, Paddle/Clerk signatures
 │   ├── image-compression.ts      # Клієнтське стиснення скріншотів (<= 1024px JPEG)
-│   ├── paddle-client.ts          # Lazy-завантаження Paddle.js v2 і відкриття Overlay Checkout
+│   ├── paddle-client.ts          # Lazy-завантаження Paddle.js v2 і відкриття світлого Overlay Checkout
 │   ├── ratelimit.ts              # Upstash Redis rate limiter + IP extraction
 │   ├── app-pages.ts              # Типізовані SEO-конфіги сторінок додатків (Hinge, Tinder, Bumble)
 │   ├── blog.ts                   # Статичний контент і хелпери SEO-блогу (каденція 1 стаття/тиждень)
@@ -93,14 +94,16 @@ src/
 ├── components/
 │   ├── ui/                       # shadcn-примітиви
 │   ├── AnalyticsPageview.tsx     # Клієнтський трекінг $pageview у PostHog
-│   ├── AppSidebar.tsx            # Навігація (desktop collapsible="icon" із прозорим rail), баланс Flames та профіль користувача
-│   ├── MobileHeader.tsx          # Sticky мобільна шапка (md:hidden): SidebarTrigger + SITE_NAME + статус Flames / Buy Flames
-│   ├── Blobs.tsx                 # Фіксовані (fixed inset-0) фонові декоративні градієнти та SVG noise
+│   ├── AppHeader.tsx             # Sticky журнальна шапка: логотип (веде на /), навігація (Top Openers, My Openers, Pricing, Blog), клікабельний баланс Flames, Clerk вхід/вихід, Sheet-меню (mobile)
+│   ├── AppFooter.tsx             # Редакційний підвал: чекери додатків, Blog/Tips/Pricing, Legal (Terms, Refund, Privacy)
+│   ├── PageHeader.tsx            # Єдиний лівосторонній заголовок сторінок (h1 + subtitle) для стабільної сітки max-w-2xl
+│   ├── FlameIcon.tsx             # Векторна іконка полум'я (currentColor) замість емодзі 🔥
+│   ├── ScoreRuler.tsx            # 10-дільна шкала-лінійка оцінки (full / compact), однорідний колір рівня
 │   ├── DatingAppIcon.tsx         # Монохромні filled SVG-іконки (Tinder, Hinge, Bumble, OkCupid, Other)
-│   ├── HomeClient.tsx            # Основний флоу оцінки, скріншотів, improve, save/share (+ опціональні пропси додатків)
+│   ├── HomeClient.tsx            # Основний флоу оцінки, скріншотів, improve (із оцінкою 7–10 та кнопкою Save для кожного рерайту), save/publish (+ опціональні пропси додатків)
 │   ├── HomeSeoSection.tsx        # Серверний SEO-блок головної below the fold (How it works, Supported apps links, FAQ)
 │   ├── AppSeoSection.tsx         # Серверний SEO-блок сторінок додатків (хлібні крихти, правила, 2/10→9/10, FAQ, перелінковка)
-│   ├── PricingClient.tsx         # Сторінка тарифів
+│   ├── PricingClient.tsx         # Сторінка тарифів (3-колонковий каталог FLAME_PACKS + блок Top Openers Vault)
 │   ├── BuyFlamesModal.tsx        # Модалка купівлі пакетів Flames
 │   ├── ExploreUnlockPending.tsx  # Стан очікування + polling /api/me на /explore?success=true до приходу Paddle webhook
 │   ├── SavedClient.tsx           # Клієнт /saved: 2 вкладки, пошук, сортування, пагінація, модалки видалення
@@ -109,9 +112,8 @@ src/
 │   ├── TopOpener.tsx             # Картка публічного опенера в /explore
 │   └── CopyToClipboard.tsx       # Кнопка копіювання тексту
 ├── consts/index.ts               # FLAME_PACKS (15/35/100) та всі бізнес-константи
-├── hooks/use-mobile.ts           # Хук визначення мобільного брейкпоінту (768px)
 ├── types/index.ts                # Типи домену та API DTO
-└── utils/index.ts                # getScoreColor() через CSS-змінні
+└── utils/index.ts                # getScoreTier() / getScoreColor() через CSS-змінні
 ```
 
 ---

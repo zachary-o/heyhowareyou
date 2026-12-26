@@ -87,7 +87,7 @@ function loadPaddleScript(): Promise<PaddleGlobal> {
 
 /**
  * Loads Paddle.js v2 on demand, initializes it with the client token,
- * and opens the dark overlay checkout for a server-created transaction.
+ * and opens the light overlay checkout for a server-created transaction.
  */
 export async function openPaddleCheckout({
   transactionId,
@@ -113,7 +113,7 @@ export async function openPaddleCheckout({
     transactionId,
     settings: {
       displayMode: "overlay",
-      theme: "dark",
+      theme: "light",
       successUrl,
     },
   });

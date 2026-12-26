@@ -6,10 +6,15 @@ import {
   openPaddleCheckout,
   type PaddleCheckoutParams,
 } from "@/lib/paddle-client"
-import { SignInButton, useUser } from "@clerk/nextjs"
+import { cn } from "@/lib/utils"
+import { SignInButton, useAuth, useUser } from "@clerk/nextjs"
+import { Check, Lock, Zap } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
+import { FlameIcon } from "./FlameIcon"
+import { PageHeader } from "./PageHeader"
+import { Button } from "./ui/button"
 
 async function readJsonSafe<T>(
   res: Response,
@@ -22,10 +27,10 @@ async function readJsonSafe<T>(
 }
 
 export default function PricingClient() {
+  const { getToken } = useAuth()
   const { isSignedIn, isLoaded, user } = useUser()
   const [loadingItem, setLoadingItem] = useState<string | null>(null)
   const [isPremium, setIsPremium] = useState(false)
-  const [credits, setCredits] = useState<number | null>(null)
   const [error, setError] = useState("")
 
   useEffect(() => {
@@ -33,25 +38,30 @@ export default function PricingClient() {
 
     let cancelled = false
 
-    void Promise.all([
-      fetch("/api/me").then((r) => readJsonSafe<{ isPremium: boolean }>(r)),
-      fetch("/api/credits").then((r) => readJsonSafe<{ credits: number }>(r)),
-    ])
-      .then(([meData, creditsData]) => {
-        if (cancelled) return
-        setIsPremium(Boolean(meData.isPremium))
-        setCredits(
-          typeof creditsData.credits === "number" ? creditsData.credits : 0,
-        )
-      })
-      .catch(() => {
+    void (async () => {
+      try {
+        const token = await getToken()
+        if (!token || cancelled) return
+
+        const res = await fetch("/api/me", {
+          cache: "no-store",
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        if (!res.ok || cancelled) return
+
+        const meData = await readJsonSafe<{ isPremium: boolean }>(res)
+        if (!cancelled) {
+          setIsPremium(Boolean(meData.isPremium))
+        }
+      } catch {
         // Keep defaults if status fetch fails
-      })
+      }
+    })()
 
     return () => {
       cancelled = true
     }
-  }, [isLoaded, isSignedIn])
+  }, [isLoaded, isSignedIn, getToken])
 
   const handleCheckout = async (item: string) => {
     if (!isLoaded || !isSignedIn || loadingItem !== null) return
@@ -98,194 +108,190 @@ export default function PricingClient() {
   }
 
   return (
-    <div className="relative z-10 w-full max-w-md pt-4 text-center">
-      <h1
-        className="text-3xl font-bold text-white mb-3"
-        style={{ fontFamily: "var(--font-serif)", letterSpacing: "-0.03em" }}
-      >
-        Level up your game
-      </h1>
-      <p className="text-white/40 text-sm mb-6 leading-relaxed">
-        Use Flames for full context ratings and improvements. Or unlock the Top
-        Openers vault forever.
-      </p>
-
-      {isSignedIn && credits !== null && (
-        <div
-          className="inline-flex items-center gap-2 mb-8 px-4 py-1.5 rounded-full border text-xs"
-          style={{
-            borderColor: "var(--border-glass)",
-            backgroundColor: "var(--bg-glass)",
-          }}
-        >
-          <span aria-hidden="true">🔥</span>
-          <span className="text-white/70 font-medium">
-            {credits} Flames available
-          </span>
-        </div>
-      )}
+    <div className="w-full">
+      <PageHeader
+        title="Level up your game"
+        subtitle="Use Flames for full context ratings and improvements, or unlock the Top Openers vault forever."
+      />
 
       {error && (
-        <p role="alert" className="mb-6 text-xs text-red-400/80">
+        <p
+          role="alert"
+          className="mb-6 rounded-xl border border-score-weak-border bg-score-weak-soft px-4 py-2.5 text-xs font-medium text-score-weak-text"
+        >
           {error}
         </p>
       )}
 
-      {/* Flames packs */}
-      <p className="text-xs text-white/30 uppercase tracking-widest mb-3 text-left">
-        🔥 Flames — pay per use
+      {/* Flames packs — 3-column catalog on desktop, stacked on mobile */}
+      <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-text-muted uppercase tracking-widest mb-3">
+        <FlameIcon size={12} className="text-accent-flame" />
+        Flames — pay per use (never expire)
       </p>
-      <div className="space-y-3 mb-8">
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mb-8">
         {FLAME_PACKS.map((pack) => {
           const buyButton = (
-            <button
+            <Button
               type="button"
+              variant={pack.popular ? "flame" : "secondary"}
+              size="default"
+              className="w-full mt-4"
               onClick={
                 isSignedIn ? () => void handleCheckout(pack.id) : undefined
               }
               disabled={!isLoaded || loadingItem !== null}
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-white transition-all duration-200 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
-              style={{
-                background: pack.popular
-                  ? "var(--accent-gradient)"
-                  : "var(--bg-glass)",
-                border: pack.popular ? "none" : "1px solid var(--border-glass)",
-              }}
             >
-              {loadingItem === pack.id ? "..." : "Buy"}
-            </button>
+              {loadingItem === pack.id ? (
+                "Redirecting..."
+              ) : (
+                <>
+                  <FlameIcon size={13} />
+                  Buy {pack.label}
+                </>
+              )}
+            </Button>
           )
 
           return (
             <div
               key={pack.id}
-              className="relative rounded-2xl border backdrop-blur-xl p-5 flex items-center justify-between"
-              style={{
-                backgroundColor: "var(--bg-glass)",
-                borderColor: pack.popular
-                  ? "rgba(236,72,153,0.35)"
-                  : "var(--border-glass)",
-              }}
+              className={cn(
+                "relative rounded-2xl border p-5 flex flex-col justify-between shadow-[0_10px_26px_-18px_rgba(42,23,20,0.2)]",
+                pack.popular
+                  ? "border-[1.5px] border-accent-flame bg-accent-flame-soft"
+                  : "border-border-subtle bg-bg-surface",
+              )}
             >
               {pack.popular && (
-                <span
-                  className="absolute -top-2.5 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full text-[10px] font-semibold tracking-widest uppercase text-white"
-                  style={{ background: "var(--accent-gradient)" }}
-                >
+                <span className="absolute -top-2.5 left-4 px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-widest uppercase text-bg-surface bg-accent-flame">
                   Most popular
                 </span>
               )}
 
-              <div className="text-left">
-                <p className="text-white/80 text-sm font-semibold">
-                  {pack.label}
+              <div className="space-y-2">
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="text-text-primary text-sm font-bold inline-flex items-center gap-1.5">
+                    <FlameIcon size={14} className="text-accent-flame" />
+                    {pack.label}
+                  </p>
+                </div>
+
+                <p
+                  className={cn(
+                    "font-serif text-3xl font-bold tracking-tight",
+                    pack.popular ? "text-accent-flame" : "text-text-primary",
+                  )}
+                >
+                  {pack.price}
                 </p>
-                <p className="text-white/30 text-xs mt-0.5">
-                  Full context · {pack.fullUses}x or Improve ·{" "}
-                  {pack.improveUses}x
+
+                <p className="text-text-secondary text-xs leading-relaxed">
+                  {pack.fullUses}x Full Context checks or {pack.improveUses}x AI
+                  rewrites
                 </p>
               </div>
 
-              <div className="flex items-center gap-3">
-                <span
-                  className="text-xl font-bold"
-                  style={{
-                    fontFamily: "var(--font-serif)",
-                    color: pack.popular ? "rgb(249,168,212)" : "white",
-                  }}
-                >
-                  {pack.price}
-                </span>
-                {isLoaded && !isSignedIn ? (
-                  <SignInButton mode="modal">{buyButton}</SignInButton>
-                ) : (
-                  buyButton
-                )}
-              </div>
+              {isLoaded && !isSignedIn ? (
+                <SignInButton mode="modal">{buyButton}</SignInButton>
+              ) : (
+                buyButton
+              )}
             </div>
           )
         })}
       </div>
 
-      {/* Top Openers one-time */}
-      <p className="text-xs text-white/30 uppercase tracking-widest mb-3 text-left">
-        ⚡ Top Openers — one-time unlock
+      {/* Top Openers one-time vault banner */}
+      <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-text-muted uppercase tracking-widest mb-3">
+        <Zap size={12} aria-hidden="true" className="text-accent-flame" />
+        Top Openers — one-time unlock
       </p>
-      <div
-        className="rounded-2xl border backdrop-blur-xl p-6 mb-6"
-        style={{
-          backgroundColor: "var(--bg-glass)",
-          borderColor: "var(--border-glass)",
-        }}
-      >
-        <p className="text-white/30 text-xs uppercase tracking-widest mb-2">
-          One time payment
-        </p>
-        <p
-          className="text-5xl font-bold text-white mb-1"
-          style={{ fontFamily: "var(--font-serif)" }}
-        >
-          $4.99
-        </p>
-        <p className="text-white/30 text-xs mb-6">
-          Lifetime access to openers rated {MIN_PUBLIC_SCORE}+ that actually get
-          replies
-        </p>
 
-        {isLoaded && !isSignedIn ? (
-          <SignInButton mode="modal">
-            <button
+      <div className="rounded-2xl bg-text-primary text-bg-surface p-5 sm:p-6 mb-6 shadow-[0_10px_26px_-14px_rgba(42,23,20,0.4)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
+        <div className="space-y-1.5">
+          <p className="text-bg-surface/70 text-[11px] font-semibold uppercase tracking-widest">
+            Lifetime Vault Access · One-time payment
+          </p>
+          <div className="flex items-baseline gap-2.5">
+            <span className="font-serif text-3xl sm:text-4xl font-bold">
+              $4.99
+            </span>
+            <span className="text-xs text-bg-surface/70">forever</span>
+          </div>
+          <p className="text-bg-surface/80 text-xs sm:text-sm leading-relaxed max-w-md">
+            Unlock every community &amp; curated opener rated {MIN_PUBLIC_SCORE}
+            /10 or higher that actually gets replies.
+          </p>
+        </div>
+
+        <div className="shrink-0">
+          {isLoaded && !isSignedIn ? (
+            <SignInButton mode="modal">
+              <Button
+                type="button"
+                variant="flame"
+                size="lg"
+                className="w-full sm:w-auto"
+              >
+                Get Access →
+              </Button>
+            </SignInButton>
+          ) : isPremium ? (
+            <Button
               type="button"
-              className="w-full py-3 rounded-xl text-sm font-semibold text-white transition-all duration-200 cursor-pointer"
-              style={{ background: "var(--accent-gradient)" }}
+              variant="secondary"
+              size="lg"
+              className="w-full sm:w-auto"
+              disabled
             >
-              Get Access →
-            </button>
-          </SignInButton>
-        ) : (
-          <button
-            type="button"
-            onClick={() => !isPremium && void handleCheckout("top_openers")}
-            disabled={!isLoaded || loadingItem !== null || isPremium}
-            className="w-full py-3 rounded-xl text-sm font-semibold text-white transition-all duration-200 disabled:opacity-50"
-            style={{
-              background: isPremium
-                ? "var(--bg-glass)"
-                : "var(--accent-gradient)",
-              border: isPremium ? "1px solid var(--border-glass)" : "none",
-              cursor: isPremium ? "default" : "pointer",
-            }}
-          >
-            {isPremium
-              ? "✓ Already purchased"
-              : loadingItem === "top_openers"
+              <Check size={15} aria-hidden="true" />
+              Already purchased
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="flame"
+              size="lg"
+              className="w-full sm:w-auto"
+              onClick={() => void handleCheckout("top_openers")}
+              disabled={!isLoaded || loadingItem !== null}
+            >
+              {loadingItem === "top_openers"
                 ? "Redirecting..."
                 : "Get Access →"}
-          </button>
-        )}
+            </Button>
+          )}
+        </div>
       </div>
 
-      <p className="text-white/30 text-xs">
-        Secure payment via Paddle · 14-day refund policy
-      </p>
-      <div className="mt-2 flex items-center justify-center gap-3 text-[11px] text-white/35">
-        <Link
-          href="/terms-and-conditions"
-          className="hover:text-white/70 transition-colors"
-        >
-          Terms &amp; Conditions
-        </Link>
-        <span aria-hidden="true">·</span>
-        <Link
-          href="/terms-and-conditions#refunds"
-          className="hover:text-white/70 transition-colors"
-        >
-          Refund Policy
-        </Link>
-        <span aria-hidden="true">·</span>
-        <Link href="/privacy" className="hover:text-white/70 transition-colors">
-          Privacy Policy
-        </Link>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-border-subtle text-xs text-text-muted">
+        <p className="inline-flex items-center gap-1.5 text-text-secondary">
+          <Lock size={12} aria-hidden="true" />
+          Secure payment via Paddle · 14-day refund policy
+        </p>
+        <div className="flex items-center gap-3 text-[11px]">
+          <Link
+            href="/terms-and-conditions"
+            className="hover:text-text-primary transition-colors"
+          >
+            Terms &amp; Conditions
+          </Link>
+          <span aria-hidden="true">·</span>
+          <Link
+            href="/terms-and-conditions#refunds"
+            className="hover:text-text-primary transition-colors"
+          >
+            Refund Policy
+          </Link>
+          <span aria-hidden="true">·</span>
+          <Link
+            href="/privacy"
+            className="hover:text-text-primary transition-colors"
+          >
+            Privacy Policy
+          </Link>
+        </div>
       </div>
     </div>
   )

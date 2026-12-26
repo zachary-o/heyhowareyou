@@ -35,15 +35,15 @@ export default function HomeSeoSection() {
   return (
     <section
       aria-label={`How ${SITE_NAME} works and frequently asked questions`}
-      className="relative z-10 w-full max-w-2xl mt-16 sm:mt-24 pt-12 border-t border-white/10 space-y-14 text-left"
+      className="w-full mt-14 sm:mt-20 pt-10 border-t border-border-subtle space-y-14 text-left"
     >
       {/* How it works */}
       <div>
-        <p className="text-[11px] uppercase tracking-widest text-white/35 mb-2">
+        <p className="text-[11px] uppercase tracking-widest text-text-muted mb-2">
           How it works
         </p>
         <h2
-          className="text-2xl sm:text-3xl font-bold text-white/90 mb-5"
+          className="text-2xl sm:text-3xl font-bold text-text-primary mb-5"
           style={{ fontFamily: "var(--font-serif)", letterSpacing: "-0.02em" }}
         >
           Test your first message before you hit send
@@ -53,15 +53,15 @@ export default function HomeSeoSection() {
           {STEPS.map((step) => (
             <div
               key={step.number}
-              className="rounded-2xl border border-white/10 bg-white/4 backdrop-blur-xl p-4 sm:p-5"
+              className="rounded-2xl border border-border-subtle bg-bg-surface p-4 sm:p-5"
             >
-              <span className="inline-block text-[11px] font-semibold tracking-widest text-pink-300/80 mb-2">
+              <span className="inline-block text-[11px] font-semibold tracking-widest text-accent-flame mb-2">
                 {step.number}
               </span>
-              <h3 className="text-sm font-semibold text-white/85 mb-1.5">
+              <h3 className="text-sm font-semibold text-text-primary mb-1.5">
                 {step.title}
               </h3>
-              <p className="text-xs text-white/50 leading-relaxed">
+              <p className="text-xs text-text-secondary leading-relaxed">
                 {step.description}
               </p>
             </div>
@@ -70,17 +70,17 @@ export default function HomeSeoSection() {
       </div>
 
       {/* Supported apps */}
-      <div className="rounded-2xl border border-white/10 bg-white/4 backdrop-blur-xl p-5 sm:p-6">
-        <p className="text-[11px] uppercase tracking-widest text-white/35 mb-2">
+      <div className="rounded-2xl border border-border-subtle bg-bg-surface p-5 sm:p-6">
+        <p className="text-[11px] uppercase tracking-widest text-text-muted mb-2">
           Supported dating apps
         </p>
         <h2
-          className="text-xl sm:text-2xl font-bold text-white/90 mb-2"
+          className="text-xl sm:text-2xl font-bold text-text-primary mb-2"
           style={{ fontFamily: "var(--font-serif)", letterSpacing: "-0.02em" }}
         >
           Tailored feedback for every app&apos;s vibe
         </h2>
-        <p className="text-xs sm:text-sm text-white/50 leading-relaxed mb-4">
+        <p className="text-xs sm:text-sm text-text-secondary leading-relaxed mb-4">
           A great Hinge prompt reply reads differently from a playful Tinder
           opener or a single-shot Bumble opening message. Open a dedicated app
           checker below or select your app in Full Context mode so the AI scores
@@ -96,11 +96,11 @@ export default function HomeSeoSection() {
                 <Link
                   key={app}
                   href={appPath}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/10 bg-white/5 hover:border-white/25 hover:bg-white/10 text-xs font-medium text-white/80 hover:text-white transition-all"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-subtle bg-bg-canvas hover:border-[#cbb69d] hover:bg-bg-subtle text-xs font-semibold text-text-primary transition-all"
                 >
                   <DatingAppIcon app={app} />
                   <span>{app} Opener Checker</span>
-                  <span aria-hidden="true" className="text-white/40">
+                  <span aria-hidden="true" className="text-text-muted">
                     →
                   </span>
                 </Link>
@@ -110,7 +110,7 @@ export default function HomeSeoSection() {
             return (
               <span
                 key={app}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/10 bg-white/5 text-xs font-medium text-white/65"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-subtle bg-bg-subtle text-xs font-medium text-text-secondary"
               >
                 <DatingAppIcon app={app} />
                 {app}
@@ -119,7 +119,7 @@ export default function HomeSeoSection() {
           })}
         </div>
 
-        <p className="mt-4 text-[11px] text-white/25">
+        <p className="mt-4 text-[11px] text-text-muted">
           Independent AI tool — not affiliated with Tinder, Hinge, Bumble, or
           OkCupid.
         </p>
@@ -127,11 +127,11 @@ export default function HomeSeoSection() {
 
       {/* FAQ */}
       <div>
-        <p className="text-[11px] uppercase tracking-widest text-white/35 mb-2">
+        <p className="text-[11px] uppercase tracking-widest text-text-muted mb-2">
           FAQ
         </p>
         <h2
-          className="text-2xl sm:text-3xl font-bold text-white/90 mb-5"
+          className="text-2xl sm:text-3xl font-bold text-text-primary mb-5"
           style={{ fontFamily: "var(--font-serif)", letterSpacing: "-0.02em" }}
         >
           Frequently asked questions
@@ -141,41 +141,20 @@ export default function HomeSeoSection() {
           {HOME_FAQ_ITEMS.map((item) => (
             <details
               key={item.question}
-              className="group rounded-2xl border border-white/10 bg-white/4 backdrop-blur-xl transition-colors open:border-white/20 open:bg-white/6"
+              className="group rounded-2xl border border-border-subtle bg-bg-surface transition-colors open:border-[#cbb69d] open:bg-bg-bubble"
             >
-              <summary className="flex items-center justify-between gap-4 px-5 py-4 cursor-pointer list-none text-sm font-medium text-white/85 hover:text-white transition-colors [&::-webkit-details-marker]:hidden">
+              <summary className="flex items-center justify-between gap-4 px-5 py-4 cursor-pointer list-none text-sm font-semibold text-text-primary transition-colors [&::-webkit-details-marker]:hidden">
                 <span>{item.question}</span>
                 <ChevronDown
                   aria-hidden="true"
-                  className="w-4 h-4 shrink-0 text-white/40 transition-transform duration-200 group-open:rotate-180"
+                  className="w-4 h-4 shrink-0 text-text-muted transition-transform duration-200 group-open:rotate-180"
                 />
               </summary>
-              <p className="px-5 pb-4 text-xs sm:text-sm text-white/55 leading-relaxed">
+              <p className="px-5 pb-4 text-xs sm:text-sm text-text-secondary leading-relaxed">
                 {item.answer}
               </p>
             </details>
           ))}
-        </div>
-
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-white/45">
-          <Link
-            href="/blog"
-            className="hover:text-white/80 transition-colors"
-          >
-            Read dating opener guides →
-          </Link>
-          <Link
-            href="/tips"
-            className="hover:text-white/80 transition-colors"
-          >
-            Read our dating opener tips →
-          </Link>
-          <Link
-            href="/pricing"
-            className="hover:text-white/80 transition-colors"
-          >
-            See Flames &amp; Top Openers pricing →
-          </Link>
         </div>
       </div>
     </section>

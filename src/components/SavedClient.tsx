@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/PageHeader";
 import SavedOpener from "@/components/SavedOpener";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,7 +14,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { MAX_SAVED_SEARCH_LENGTH } from "@/consts";
 import { startGlobalLoading, stopGlobalLoading } from "@/lib/loading-events";
 import type { OpenerType, SavedPageData, SavedSort, SavedTab } from "@/types";
-import { AlertCircle, ChevronDown, Info, Search, X } from "lucide-react";
+import {
+  AlertCircle,
+  Bookmark,
+  ChevronDown,
+  Inbox,
+  Info,
+  Search,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -197,25 +206,17 @@ export default function SavedClient({ data }: { data: SavedPageData }) {
   const hasSearch = data.q.length > 0;
 
   return (
-    <div className="relative z-10 w-full max-w-lg pt-10 md:pt-16 pb-12">
-      {/* Header */}
-      <div className="mb-6">
-        <h1
-          className="text-2xl font-bold text-white"
-          style={{ fontFamily: "var(--font-serif)", letterSpacing: "-0.03em" }}
-        >
-          Saved Openers
-        </h1>
-        <p className="text-white/35 text-xs mt-1">
-          Manage your own openers and saved favorites from Top Openers.
-        </p>
-      </div>
+    <div className="w-full">
+      <PageHeader
+        title="My Openers"
+        subtitle="Manage your own openers and saved favorites from Top Openers."
+      />
 
       {/* Tabs */}
       <div
         role="tablist"
         aria-label="Saved opener sections"
-        className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl border border-white/10 bg-white/4 mb-5"
+        className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl border border-border-bubble bg-bg-subtle mb-5"
       >
         {(
           [
@@ -235,18 +236,18 @@ export default function SavedClient({ data }: { data: SavedPageData }) {
               role="tab"
               aria-selected={active}
               onClick={() => handleTabChange(tabItem.id)}
-              className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 transition-all cursor-pointer ${
+              className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 transition-all cursor-pointer ${
                 active
-                  ? "bg-white/10 text-white shadow-sm"
-                  : "text-white/45 hover:text-white/75 hover:bg-white/5"
+                  ? "bg-bg-surface text-text-primary shadow-sm border border-border-subtle"
+                  : "text-text-secondary hover:text-text-primary border border-transparent"
               }`}
             >
               <span className="truncate">{tabItem.label}</span>
               <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                   active
-                    ? "bg-white/15 text-white/85"
-                    : "bg-white/5 text-white/35"
+                    ? "bg-text-primary text-bg-surface"
+                    : "bg-bg-bubble text-text-muted"
                 }`}
               >
                 {tabItem.count}
@@ -262,7 +263,7 @@ export default function SavedClient({ data }: { data: SavedPageData }) {
           <Search
             size={15}
             aria-hidden="true"
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-white/35 pointer-events-none"
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
           />
           <Input
             type="text"
@@ -273,14 +274,14 @@ export default function SavedClient({ data }: { data: SavedPageData }) {
             placeholder="Search openers..."
             aria-label="Search openers"
             maxLength={MAX_SAVED_SEARCH_LENGTH}
-            className="h-10 pl-9 pr-9 rounded-xl border-white/10 bg-white/4 text-sm text-white placeholder:text-white/30 focus-visible:border-white/25 focus-visible:ring-0"
+            className="h-10 pl-9 pr-9 rounded-xl border-border-subtle bg-bg-surface text-base md:text-sm text-text-primary placeholder:text-text-muted focus-visible:border-text-primary focus-visible:ring-0"
           />
           {searchValue.length > 0 && (
             <button
               type="button"
               onClick={handleClearSearch}
               aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-white/35 hover:text-white/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 cursor-pointer"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-text-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 cursor-pointer"
             >
               <X size={14} aria-hidden="true" />
             </button>
@@ -292,8 +293,7 @@ export default function SavedClient({ data }: { data: SavedPageData }) {
             aria-label="Sort openers"
             value={data.sort}
             onChange={(e) => handleSortChange(e.target.value as SavedSort)}
-            className="h-10 w-full appearance-none pl-3.5 pr-9 rounded-xl border border-white/10 bg-white/4 text-xs font-medium text-white/80 hover:border-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 transition-colors cursor-pointer"
-            style={{ backgroundColor: "var(--bg-surface-elevated)" }}
+            className="h-10 w-full appearance-none pl-3.5 pr-9 rounded-xl border border-border-subtle bg-bg-surface text-sm font-medium text-text-primary hover:border-[#cbb69d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 transition-colors cursor-pointer"
           >
             {SORT_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
@@ -304,18 +304,18 @@ export default function SavedClient({ data }: { data: SavedPageData }) {
           <ChevronDown
             size={14}
             aria-hidden="true"
-            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-white/45"
+            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-text-muted"
           />
         </div>
       </div>
 
       {/* Author Variant B notice */}
       {!isBookmarkedTab && data.myCount > 0 && (
-        <div className="flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl border border-white/10 bg-white/4 text-white/50 text-xs leading-relaxed mb-5">
+        <div className="flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl border border-border-subtle bg-bg-surface text-text-secondary text-xs leading-relaxed mb-5">
           <Info
             size={14}
             aria-hidden="true"
-            className="shrink-0 mt-0.5 text-pink-400/80"
+            className="shrink-0 mt-0.5 text-accent-flame"
           />
           <p>
             Making an opener private removes it from Explore, while users who
@@ -333,89 +333,84 @@ export default function SavedClient({ data }: { data: SavedPageData }) {
           {[0, 1, 2].map((index) => (
             <Skeleton
               key={index}
-              className="h-36 w-full rounded-2xl bg-white/5"
+              className="h-36 w-full rounded-2xl bg-bg-bubble"
             />
           ))}
         </div>
       ) : data.error ? (
-        <div className="rounded-2xl border border-red-500/20 bg-red-500/5 p-6 text-center space-y-3">
+        <div className="rounded-2xl border border-score-weak-border bg-score-weak-soft p-6 text-center space-y-3">
           <AlertCircle
             size={24}
             aria-hidden="true"
-            className="mx-auto text-red-400/80"
+            className="mx-auto text-score-weak"
           />
-          <p className="text-sm text-white/75">
+          <p className="text-sm text-text-primary font-medium">
             Failed to load your saved openers.
           </p>
-          <p className="text-xs text-red-400/75">{data.error}</p>
+          <p className="text-xs text-score-weak-text">{data.error}</p>
           <Button
             type="button"
             variant="outline"
             onClick={() => router.refresh()}
-            className="border-white/15 bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer"
           >
             Try again
           </Button>
         </div>
       ) : data.items.length === 0 ? (
         hasSearch ? (
-          <div className="text-center py-12 px-4 rounded-2xl border border-white/10 bg-white/4">
-            <p className="text-3xl mb-3">🔍</p>
-            <p
-              className="text-white/70 text-lg mb-2"
-              style={{ fontFamily: "var(--font-serif)" }}
-            >
+          <div className="text-center py-12 px-4 rounded-2xl border border-border-subtle bg-bg-surface">
+            <Search
+              size={28}
+              aria-hidden="true"
+              className="mx-auto mb-3 text-text-muted"
+            />
+            <p className="font-serif text-text-primary text-xl font-bold mb-2">
               No matching openers found
             </p>
-            <p className="text-white/35 text-sm mb-5">
+            <p className="text-text-secondary text-sm mb-5">
               Try a different keyword or clear the search filter.
             </p>
             <Button
               type="button"
               variant="outline"
               onClick={handleClearSearch}
-              className="border-white/15 bg-white/5 text-white/80 hover:bg-white/10 cursor-pointer"
             >
               Clear search
             </Button>
           </div>
         ) : isBookmarkedTab ? (
-          <div className="text-center py-12 px-4 rounded-2xl border border-white/10 bg-white/4">
-            <p className="text-4xl mb-3">🔖</p>
-            <p
-              className="text-white/70 text-lg mb-2"
-              style={{ fontFamily: "var(--font-serif)" }}
-            >
+          <div className="text-center py-12 px-4 rounded-2xl border border-border-subtle bg-bg-surface">
+            <Bookmark
+              size={28}
+              aria-hidden="true"
+              className="mx-auto mb-3 text-text-muted"
+            />
+            <p className="font-serif text-text-primary text-xl font-bold mb-2">
               No bookmarks yet
             </p>
-            <p className="text-white/35 text-sm mb-5">
+            <p className="text-text-secondary text-sm mb-5">
               Browse top openers and save the ones you like.
             </p>
-            <Link
-              href="/explore"
-              className="inline-block text-xs text-white/60 hover:text-white/90 transition-colors px-4 py-2 rounded-xl border border-white/10 hover:bg-white/5"
-            >
-              Browse Top Openers →
-            </Link>
+            <Button asChild variant="secondary">
+              <Link href="/explore">Browse Top Openers →</Link>
+            </Button>
           </div>
         ) : (
-          <div className="text-center py-12 px-4 rounded-2xl border border-white/10 bg-white/4">
-            <p className="text-4xl mb-3">📭</p>
-            <p
-              className="text-white/70 text-lg mb-2"
-              style={{ fontFamily: "var(--font-serif)" }}
-            >
+          <div className="text-center py-12 px-4 rounded-2xl border border-border-subtle bg-bg-surface">
+            <Inbox
+              size={28}
+              aria-hidden="true"
+              className="mx-auto mb-3 text-text-muted"
+            />
+            <p className="font-serif text-text-primary text-xl font-bold mb-2">
               No saved openers yet
             </p>
-            <p className="text-white/35 text-sm mb-5">
+            <p className="text-text-secondary text-sm mb-5">
               Rate an opener and save the good ones here.
             </p>
-            <Link
-              href="/"
-              className="inline-block text-xs text-white/60 hover:text-white/90 transition-colors px-4 py-2 rounded-xl border border-white/10 hover:bg-white/5"
-            >
-              Rate an opener →
-            </Link>
+            <Button asChild variant="secondary">
+              <Link href="/">Check an opener →</Link>
+            </Button>
           </div>
         )
       ) : (
@@ -466,11 +461,10 @@ export default function SavedClient({ data }: { data: SavedPageData }) {
               }
               navigateWithParams({ q: searchValue.trim(), page: data.page - 1 });
             }}
-            className="border-white/10 bg-white/4 text-white/75 hover:bg-white/10 hover:text-white cursor-pointer"
           >
             ← Previous
           </Button>
-          <span className="text-xs text-white/35">
+          <span className="text-xs text-text-muted">
             Page {data.page} of {data.totalPages} · {data.totalCount} total
           </span>
           <Button
@@ -484,7 +478,6 @@ export default function SavedClient({ data }: { data: SavedPageData }) {
               }
               navigateWithParams({ q: searchValue.trim(), page: data.page + 1 });
             }}
-            className="border-white/10 bg-white/4 text-white/75 hover:bg-white/10 hover:text-white cursor-pointer"
           >
             Next →
           </Button>
@@ -496,26 +489,17 @@ export default function SavedClient({ data }: { data: SavedPageData }) {
         open={pendingAction !== null}
         onOpenChange={handleModalOpenChange}
       >
-        <DialogContent className="p-0 border-0 shadow-none bg-transparent max-w-sm w-full">
-          <div
-            className="rounded-2xl border overflow-hidden shadow-2xl shadow-black/50 backdrop-blur-xl p-6 space-y-4"
-            style={{
-              backgroundColor: "var(--bg-surface-elevated)",
-              borderColor: "var(--border-glass)",
-            }}
-          >
+        <DialogContent className="p-0 gap-0 overflow-hidden border border-border-subtle bg-bg-surface shadow-2xl shadow-[#2a1714]/20 max-w-sm w-full rounded-2xl">
+          <div className="p-6 space-y-4">
             {pendingAction?.kind === "delete_opener" ? (
               <>
                 <DialogTitle
-                  className="text-white/90 text-lg font-bold"
-                  style={{
-                    fontFamily: "var(--font-serif)",
-                    letterSpacing: "-0.02em",
-                  }}
+                  className="font-serif text-text-primary text-xl font-bold leading-tight"
+                  style={{ letterSpacing: "-0.02em" }}
                 >
                   Delete opener permanently?
                 </DialogTitle>
-                <DialogDescription className="text-white/55 text-xs leading-relaxed">
+                <DialogDescription className="text-text-secondary text-xs leading-relaxed">
                   This is an irreversible action. Your opener, its feedback and
                   stats, and all bookmarks to it from other users will be
                   permanently deleted. Any Flames you already earned stay in
@@ -525,15 +509,12 @@ export default function SavedClient({ data }: { data: SavedPageData }) {
             ) : pendingAction?.kind === "remove_bookmark" ? (
               <>
                 <DialogTitle
-                  className="text-white/90 text-lg font-bold"
-                  style={{
-                    fontFamily: "var(--font-serif)",
-                    letterSpacing: "-0.02em",
-                  }}
+                  className="font-serif text-text-primary text-xl font-bold leading-tight"
+                  style={{ letterSpacing: "-0.02em" }}
                 >
                   Remove from bookmarks?
                 </DialogTitle>
-                <DialogDescription className="text-white/55 text-xs leading-relaxed">
+                <DialogDescription className="text-text-secondary text-xs leading-relaxed">
                   This opener will be removed from your Bookmarked list.
                   {!pendingAction.opener.is_public &&
                     " Note: the author has already hidden this opener from Explore, so you won't be able to find or add it back from there."}
@@ -542,7 +523,9 @@ export default function SavedClient({ data }: { data: SavedPageData }) {
             ) : null}
 
             {actionError && (
-              <p className="text-xs text-red-400/80">{actionError}</p>
+              <p className="text-xs font-medium text-score-weak-text">
+                {actionError}
+              </p>
             )}
 
             <div className="flex items-center justify-end gap-2 pt-2">
@@ -551,7 +534,6 @@ export default function SavedClient({ data }: { data: SavedPageData }) {
                 variant="outline"
                 disabled={isSubmitting}
                 onClick={() => handleModalOpenChange(false)}
-                className="border-white/10 bg-white/5 text-white/70 hover:bg-white/10 hover:text-white cursor-pointer"
               >
                 Cancel
               </Button>
@@ -560,11 +542,10 @@ export default function SavedClient({ data }: { data: SavedPageData }) {
                 variant="destructive"
                 disabled={isSubmitting}
                 onClick={() => void handleConfirmAction()}
-                className="bg-red-500/20 text-red-300 border border-red-500/30 hover:bg-red-500/30 cursor-pointer"
               >
                 {isSubmitting ? (
                   <span className="flex items-center gap-2">
-                    <span className="w-3 h-3 border border-red-200/40 border-t-red-200 rounded-full animate-spin" />
+                    <span className="w-3 h-3 border-2 border-current/30 border-t-current rounded-full animate-spin" />
                     {pendingAction?.kind === "delete_opener"
                       ? "Deleting..."
                       : "Removing..."}

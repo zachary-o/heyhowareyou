@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import {
   SITE_CONTACT_EMAIL,
   SITE_NAME,
@@ -22,21 +23,18 @@ export default function PrivacyPage() {
   const siteHost = getSiteHost()
 
   return (
-    <div className="relative z-10 w-full max-w-2xl p-4">
-      <h1
-        className="text-3xl font-bold text-white mb-2"
-        style={{ fontFamily: "var(--font-serif)", letterSpacing: "-0.03em" }}
-      >
-        Privacy Policy
-      </h1>
-      <p className="text-white/30 text-sm mb-10">Last updated: December 2026</p>
+    <div className="w-full">
+      <PageHeader
+        title="Privacy Policy"
+        subtitle="Last updated: December 2026"
+      />
 
-      <div className="flex flex-col gap-8 text-white/60 text-sm leading-relaxed">
+      <div className="flex flex-col gap-8 text-text-secondary text-sm leading-relaxed">
         <section>
-          <h2 className="text-white/80 font-semibold mb-2">1. Introduction</h2>
+          <h2 className="text-text-primary font-semibold mb-2">1. Introduction</h2>
           <p>
             {SITE_NAME} (&quot;we&quot;, &quot;our&quot;, &quot;us&quot;)
-            operates <strong className="text-white/70">{siteHost}</strong>. This
+            operates <strong className="text-text-primary">{siteHost}</strong>. This
             Privacy Policy explains what data we collect, how we use it, and
             your rights regarding your personal information. By using the
             service you agree to the practices described in this policy.
@@ -44,24 +42,24 @@ export default function PrivacyPage() {
         </section>
 
         <section>
-          <h2 className="text-white/80 font-semibold mb-2">
+          <h2 className="text-text-primary font-semibold mb-2">
             2. Data We Collect
           </h2>
           <p className="mb-3">We collect the following categories of data:</p>
           <ul className="list-disc list-inside space-y-2">
             <li>
-              <strong className="text-white/60">Account information</strong> —
+              <strong className="text-text-primary">Account information</strong> —
               your name and email address, collected when you sign in via Google
               or other providers through Clerk.
             </li>
             <li>
-              <strong className="text-white/60">Opener content</strong> — the
+              <strong className="text-text-primary">Opener content</strong> — the
               dating app opening messages you submit for rating. If you choose
               to save or make an opener public, it is stored and (when public)
               displayed on the platform.
             </li>
             <li>
-              <strong className="text-white/60">Profile screenshots</strong> —
+              <strong className="text-text-primary">Profile screenshots</strong> —
               images you optionally upload for full context ratings or
               improvements. Screenshots are compressed on your device before
               upload, transmitted solely to our AI inference provider for
@@ -70,14 +68,14 @@ export default function PrivacyPage() {
               social handles) before uploading.
             </li>
             <li>
-              <strong className="text-white/60">Payment information</strong> —
+              <strong className="text-text-primary">Payment information</strong> —
               we do not store your payment details. All transactions are handled
               by Paddle, our Merchant of Record. We only store your purchase
               status (premium access), transaction reference IDs for
               idempotency, and credit balance.
             </li>
             <li>
-              <strong className="text-white/60">Abuse-prevention data</strong> —
+              <strong className="text-text-primary">Abuse-prevention data</strong> —
               temporary rate-limiting counters (such as IP address for guest
               requests or user ID for signed-in requests) stored briefly in
               Upstash Redis to protect the service from automated abuse.
@@ -86,7 +84,7 @@ export default function PrivacyPage() {
         </section>
 
         <section>
-          <h2 className="text-white/80 font-semibold mb-2">
+          <h2 className="text-text-primary font-semibold mb-2">
             3. How We Use Your Data
           </h2>
           <p className="mb-3">We use your data to:</p>
@@ -107,7 +105,7 @@ export default function PrivacyPage() {
         </section>
 
         <section>
-          <h2 className="text-white/80 font-semibold mb-2">
+          <h2 className="text-text-primary font-semibold mb-2">
             4. Third-Party Services
           </h2>
           <p className="mb-3">
@@ -116,57 +114,57 @@ export default function PrivacyPage() {
           </p>
           <ul className="list-disc list-inside space-y-2">
             <li>
-              <strong className="text-white/60">Clerk</strong> — authentication
+              <strong className="text-text-primary">Clerk</strong> — authentication
               and user management. Handles your login, name, and email.{" "}
               <a
                 href="https://clerk.com/privacy"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-pink-400/60 hover:text-pink-400 transition-colors"
+                className="text-accent-flame underline underline-offset-2 hover:text-accent-flame-hover transition-colors"
               >
                 clerk.com/privacy
               </a>
             </li>
             <li>
-              <strong className="text-white/60">Supabase</strong> — database
+              <strong className="text-text-primary">Supabase</strong> — database
               hosting. Stores your saved openers, credit balance, and premium
               status.{" "}
               <a
                 href="https://supabase.com/privacy"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-pink-400/60 hover:text-pink-400 transition-colors"
+                className="text-accent-flame underline underline-offset-2 hover:text-accent-flame-hover transition-colors"
               >
                 supabase.com/privacy
               </a>
             </li>
             <li>
-              <strong className="text-white/60">Paddle</strong> — payment
+              <strong className="text-text-primary">Paddle</strong> — payment
               processing and Merchant of Record. Handles all billing and stores
               your payment details.{" "}
               <a
                 href="https://www.paddle.com/legal/privacy"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-pink-400/60 hover:text-pink-400 transition-colors"
+                className="text-accent-flame underline underline-offset-2 hover:text-accent-flame-hover transition-colors"
               >
                 paddle.com/legal/privacy
               </a>
             </li>
             <li>
-              <strong className="text-white/60">Groq</strong> — AI inference for
+              <strong className="text-text-primary">Groq</strong> — AI inference for
               basic opener ratings and text-only improvements.{" "}
               <a
                 href="https://groq.com/privacy-policy"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-pink-400/60 hover:text-pink-400 transition-colors"
+                className="text-accent-flame underline underline-offset-2 hover:text-accent-flame-hover transition-colors"
               >
                 groq.com/privacy-policy
               </a>
             </li>
             <li>
-              <strong className="text-white/60">Google (Gemini API)</strong> —
+              <strong className="text-text-primary">Google (Gemini API)</strong> —
               AI inference for full context ratings and multimodal screenshot
               analysis when enabled. Your opener text and any uploaded
               screenshots are sent solely for generating your rating or improved
@@ -175,13 +173,13 @@ export default function PrivacyPage() {
                 href="https://policies.google.com/privacy"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-pink-400/60 hover:text-pink-400 transition-colors"
+                className="text-accent-flame underline underline-offset-2 hover:text-accent-flame-hover transition-colors"
               >
                 policies.google.com/privacy
               </a>
             </li>
             <li>
-              <strong className="text-white/60">OpenRouter</strong> — AI model
+              <strong className="text-text-primary">OpenRouter</strong> — AI model
               routing for full context ratings and multimodal screenshot
               analysis. Your opener text and any uploaded screenshots are sent
               through OpenRouter solely for generating your rating or improved
@@ -190,38 +188,38 @@ export default function PrivacyPage() {
                 href="https://openrouter.ai/privacy"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-pink-400/60 hover:text-pink-400 transition-colors"
+                className="text-accent-flame underline underline-offset-2 hover:text-accent-flame-hover transition-colors"
               >
                 openrouter.ai/privacy
               </a>
             </li>
             <li>
-              <strong className="text-white/60">Upstash</strong> — serverless
+              <strong className="text-text-primary">Upstash</strong> — serverless
               Redis for API rate limiting and abuse protection.{" "}
               <a
                 href="https://upstash.com/trust/privacy.pdf"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-pink-400/60 hover:text-pink-400 transition-colors"
+                className="text-accent-flame underline underline-offset-2 hover:text-accent-flame-hover transition-colors"
               >
                 upstash.com/trust/privacy.pdf
               </a>
             </li>
             <li>
-              <strong className="text-white/60">Cloudflare</strong> — edge
+              <strong className="text-text-primary">Cloudflare</strong> — edge
               hosting, routing, privacy-friendly web analytics, and network
               security.{" "}
               <a
                 href="https://www.cloudflare.com/privacypolicy/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-pink-400/60 hover:text-pink-400 transition-colors"
+                className="text-accent-flame underline underline-offset-2 hover:text-accent-flame-hover transition-colors"
               >
                 cloudflare.com/privacypolicy
               </a>
             </li>
             <li>
-              <strong className="text-white/60">PostHog</strong> — cookieless
+              <strong className="text-text-primary">PostHog</strong> — cookieless
               product analytics used to understand feature usage and conversion
               funnels (such as page views, rating mode, and completed
               purchases). We never send your opener text, AI feedback, or
@@ -230,7 +228,7 @@ export default function PrivacyPage() {
                 href="https://posthog.com/privacy"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-pink-400/60 hover:text-pink-400 transition-colors"
+                className="text-accent-flame underline underline-offset-2 hover:text-accent-flame-hover transition-colors"
               >
                 posthog.com/privacy
               </a>
@@ -239,17 +237,16 @@ export default function PrivacyPage() {
         </section>
 
         <section>
-          <h2 className="text-white/80 font-semibold mb-2">5. Cookies</h2>
+          <h2 className="text-text-primary font-semibold mb-2">5. Cookies</h2>
           <p>
             We use cookies strictly necessary for the operation of the service,
-            including authentication session cookies managed by Clerk and
-            sidebar UI preferences. We do not use third-party advertising
+            including authentication session cookies managed by Clerk. We do not use third-party advertising
             cookies.
           </p>
         </section>
 
         <section>
-          <h2 className="text-white/80 font-semibold mb-2">
+          <h2 className="text-text-primary font-semibold mb-2">
             6. Data Retention
           </h2>
           <p>
@@ -261,7 +258,7 @@ export default function PrivacyPage() {
         </section>
 
         <section>
-          <h2 className="text-white/80 font-semibold mb-2">
+          <h2 className="text-text-primary font-semibold mb-2">
             7. Your Rights (GDPR)
           </h2>
           <p className="mb-3">
@@ -270,35 +267,35 @@ export default function PrivacyPage() {
           </p>
           <ul className="list-disc list-inside space-y-2">
             <li>
-              <strong className="text-white/60">Access</strong> — request a copy
+              <strong className="text-text-primary">Access</strong> — request a copy
               of the data we hold about you
             </li>
             <li>
-              <strong className="text-white/60">Rectification</strong> — request
+              <strong className="text-text-primary">Rectification</strong> — request
               correction of inaccurate data
             </li>
             <li>
-              <strong className="text-white/60">Erasure</strong> — request
+              <strong className="text-text-primary">Erasure</strong> — request
               deletion of your personal data
             </li>
             <li>
-              <strong className="text-white/60">Portability</strong> — request
+              <strong className="text-text-primary">Portability</strong> — request
               your data in a machine-readable format
             </li>
             <li>
-              <strong className="text-white/60">Objection</strong> — object to
+              <strong className="text-text-primary">Objection</strong> — object to
               certain types of processing
             </li>
           </ul>
           <p className="mt-3">
             To exercise any of these rights, contact us at{" "}
-            <strong className="text-white/60">{SITE_CONTACT_EMAIL}</strong>. We
+            <strong className="text-text-primary">{SITE_CONTACT_EMAIL}</strong>. We
             will respond within 30 days.
           </p>
         </section>
 
         <section>
-          <h2 className="text-white/80 font-semibold mb-2">
+          <h2 className="text-text-primary font-semibold mb-2">
             8. Children&apos;s Privacy
           </h2>
           <p>
@@ -310,7 +307,7 @@ export default function PrivacyPage() {
         </section>
 
         <section>
-          <h2 className="text-white/80 font-semibold mb-2">
+          <h2 className="text-text-primary font-semibold mb-2">
             9. Changes to This Policy
           </h2>
           <p>
@@ -322,10 +319,10 @@ export default function PrivacyPage() {
         </section>
 
         <section>
-          <h2 className="text-white/80 font-semibold mb-2">10. Contact</h2>
+          <h2 className="text-text-primary font-semibold mb-2">10. Contact</h2>
           <p>
             For any privacy-related questions or requests, contact us at{" "}
-            <strong className="text-white/60">{SITE_CONTACT_EMAIL}</strong>.
+            <strong className="text-text-primary">{SITE_CONTACT_EMAIL}</strong>.
           </p>
         </section>
       </div>

@@ -5,6 +5,31 @@ export const alt = SITE_HOME_TITLE;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
+const INK = "#2A1714";
+const PAPER = "#FCF5EC";
+const SURFACE = "#FFFDF9";
+const BORDER = "#E4D3BC";
+const FLAME = "#E5481E";
+
+function Ruler({ filled, color }: { filled: number; color: string }) {
+  return (
+    <div style={{ display: "flex", marginTop: "14px" }}>
+      {Array.from({ length: 10 }, (_, i) => (
+        <div
+          key={i}
+          style={{
+            width: "22px",
+            height: "10px",
+            borderRadius: "3px",
+            marginRight: i === 9 ? "0px" : "5px",
+            backgroundColor: i < filled ? color : "#EAE0D2",
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
 export default function OGImage() {
   return new ImageResponse(
     (
@@ -17,10 +42,8 @@ export default function OGImage() {
           alignItems: "center",
           justifyContent: "center",
           padding: "56px 72px",
-          backgroundColor: "#0a0a0f",
-          backgroundImage:
-            "radial-gradient(circle at 18% 20%, rgba(236, 72, 153, 0.22), transparent 45%), radial-gradient(circle at 82% 80%, rgba(139, 92, 246, 0.22), transparent 45%)",
-          color: "#ffffff",
+          backgroundColor: PAPER,
+          color: INK,
           textAlign: "center",
         }}
       >
@@ -29,14 +52,14 @@ export default function OGImage() {
           style={{
             display: "flex",
             alignItems: "center",
-            padding: "10px 20px",
+            padding: "10px 22px",
             borderRadius: "9999px",
-            border: "1px solid rgba(255, 255, 255, 0.14)",
-            backgroundColor: "rgba(255, 255, 255, 0.05)",
+            border: `1.5px solid ${BORDER}`,
+            backgroundColor: SURFACE,
             marginBottom: "28px",
             fontSize: "18px",
             letterSpacing: "2px",
-            color: "rgba(255, 255, 255, 0.7)",
+            color: "#5C463E",
             textTransform: "uppercase",
           }}
         >
@@ -45,7 +68,7 @@ export default function OGImage() {
               width: "10px",
               height: "10px",
               borderRadius: "9999px",
-              backgroundColor: "#4ade80",
+              backgroundColor: FLAME,
               marginRight: "12px",
             }}
           />
@@ -56,9 +79,9 @@ export default function OGImage() {
         <div
           style={{
             display: "flex",
-            fontSize: "78px",
+            fontSize: "84px",
             fontWeight: 700,
-            letterSpacing: "-2px",
+            letterSpacing: "-3px",
             lineHeight: 1.05,
             marginBottom: "18px",
             fontFamily: "Georgia, serif",
@@ -72,7 +95,7 @@ export default function OGImage() {
           style={{
             display: "flex",
             fontSize: "30px",
-            color: "rgba(255, 255, 255, 0.62)",
+            color: "#5C463E",
             marginBottom: "44px",
             maxWidth: "880px",
           }}
@@ -91,41 +114,43 @@ export default function OGImage() {
           <div
             style={{
               display: "flex",
-              alignItems: "center",
-              padding: "14px 22px",
-              borderRadius: "18px",
-              border: "1px solid rgba(255, 255, 255, 0.12)",
-              backgroundColor: "rgba(255, 255, 255, 0.04)",
-              fontSize: "22px",
-              color: "rgba(255, 255, 255, 0.55)",
+              flexDirection: "column",
+              alignItems: "flex-start",
+              padding: "18px 26px",
+              borderRadius: "20px",
+              border: `1.5px solid ${BORDER}`,
+              backgroundColor: SURFACE,
+              fontSize: "24px",
+              color: "#5C463E",
             }}
           >
-            <span
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                padding: "4px 12px",
-                borderRadius: "9999px",
-                backgroundColor: "rgba(255, 77, 77, 0.16)",
-                color: "#ff4d4d",
-                fontWeight: 700,
-                fontSize: "20px",
-                marginRight: "14px",
-              }}
-            >
-              2/10
-            </span>
-            &ldquo;Hey, how are you?&rdquo;
+            <div style={{ display: "flex", alignItems: "center" }}>
+              <span
+                style={{
+                  display: "flex",
+                  padding: "4px 14px",
+                  borderRadius: "9999px",
+                  backgroundColor: "#FEE2E2",
+                  color: "#B91C1C",
+                  fontWeight: 700,
+                  fontSize: "22px",
+                  marginRight: "14px",
+                }}
+              >
+                2/10
+              </span>
+              &ldquo;Hey, how are you?&rdquo;
+            </div>
+            <Ruler filled={2} color="#E03131" />
           </div>
 
           <div
             style={{
               display: "flex",
-              marginLeft: "20px",
-              marginRight: "20px",
-              fontSize: "28px",
-              color: "rgba(255, 255, 255, 0.35)",
+              marginLeft: "22px",
+              marginRight: "22px",
+              fontSize: "34px",
+              color: FLAME,
             }}
           >
             →
@@ -134,32 +159,34 @@ export default function OGImage() {
           <div
             style={{
               display: "flex",
-              alignItems: "center",
-              padding: "14px 22px",
-              borderRadius: "18px",
-              border: "1px solid rgba(236, 72, 153, 0.4)",
-              backgroundColor: "rgba(236, 72, 153, 0.1)",
-              fontSize: "22px",
-              color: "rgba(255, 255, 255, 0.92)",
+              flexDirection: "column",
+              alignItems: "flex-start",
+              padding: "18px 26px",
+              borderRadius: "20px",
+              border: `2px solid ${FLAME}`,
+              backgroundColor: "#FDEBE4",
+              fontSize: "24px",
+              color: INK,
             }}
           >
-            <span
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                padding: "4px 12px",
-                borderRadius: "9999px",
-                backgroundColor: "rgba(74, 222, 128, 0.18)",
-                color: "#4ade80",
-                fontWeight: 700,
-                fontSize: "20px",
-                marginRight: "14px",
-              }}
-            >
-              9/10
-            </span>
-            Specific, playful &amp; easy to reply
+            <div style={{ display: "flex", alignItems: "center" }}>
+              <span
+                style={{
+                  display: "flex",
+                  padding: "4px 14px",
+                  borderRadius: "9999px",
+                  backgroundColor: "#DCFCE7",
+                  color: "#15803D",
+                  fontWeight: 700,
+                  fontSize: "22px",
+                  marginRight: "14px",
+                }}
+              >
+                9/10
+              </span>
+              Specific, playful &amp; easy to reply
+            </div>
+            <Ruler filled={9} color="#16A34A" />
           </div>
         </div>
       </div>

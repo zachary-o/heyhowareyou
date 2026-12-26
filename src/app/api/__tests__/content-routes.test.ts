@@ -601,13 +601,26 @@ describe("POST /api/improve", () => {
     });
   });
 
-  it("passes opener, feedback, app, and screenshots to improveOpenerWithAI and returns 200 { variants }", async () => {
+  it("passes opener, feedback, app, and screenshots to improveOpenerWithAI and returns 200 { variants, items } with signed ratingTokens that can be saved via POST /api/save", async () => {
     mocks.auth.mockResolvedValue({ userId: "user_123" });
     mocks.rpc.mockResolvedValueOnce({ data: 3, error: null });
+    const db = setupSupabaseTables();
     mocks.improveOpenerWithAI.mockResolvedValueOnce({
       variants: [
         "That summit view looks unreal — which trail did you hike?",
         "Your dog clearly runs the household. What's the boss's name?",
+      ],
+      items: [
+        {
+          text: "That summit view looks unreal — which trail did you hike?",
+          score: 8,
+          feedback: "Specific visual question tied to their hiking photo.",
+        },
+        {
+          text: "Your dog clearly runs the household. What's the boss's name?",
+          score: 9,
+          feedback: "Playful dog observation that invites an easy reply.",
+        },
       ],
     });
 
@@ -618,7 +631,15 @@ describe("POST /api/improve", () => {
       screenshots: [VALID_SCREENSHOT],
     });
     const res = await improvePost(req);
-    const body = (await res.json()) as { variants: string[] };
+    const body = (await res.json()) as {
+      variants: string[];
+      items: Array<{
+        text: string;
+        score: number;
+        feedback: string;
+        ratingToken: string;
+      }>;
+    };
 
     expect(res.status).toBe(200);
     expect(mocks.improveOpenerWithAI).toHaveBeenCalledWith(
@@ -629,12 +650,42 @@ describe("POST /api/improve", () => {
         screenshots: [VALID_SCREENSHOT],
       })
     );
-    expect(body).toEqual({
-      variants: [
-        "That summit view looks unreal — which trail did you hike?",
-        "Your dog clearly runs the household. What's the boss's name?",
-      ],
+    expect(body.variants).toEqual([
+      "That summit view looks unreal — which trail did you hike?",
+      "Your dog clearly runs the household. What's the boss's name?",
+    ]);
+    expect(body.items).toHaveLength(2);
+    expect(body.items[1]?.score).toBe(9);
+    expect(typeof body.items[1]?.ratingToken).toBe("string");
+
+    // End-to-end: save the chosen improved variant directly to My Openers
+    const chosen = body.items[1]!;
+    const saveReq = makeJsonRequest("http://localhost/api/save", "POST", {
+      opener: chosen.text,
+      score: chosen.score,
+      feedback: chosen.feedback,
+      ratingToken: chosen.ratingToken,
     });
+    const saveRes = await savePost(saveReq);
+    expect(saveRes.status).toBe(200);
+    expect(db.insertCalls).toHaveLength(1);
+    expect(db.insertCalls[0]?.values).toMatchObject({
+      user_id: "user_123",
+      text: chosen.text,
+      score: 9,
+      feedback: chosen.feedback,
+      is_public: false,
+    });
+
+    // Tampering with the variant text must fail HMAC check
+    const tamperedReq = makeJsonRequest("http://localhost/api/save", "POST", {
+      opener: "Forged opener text",
+      score: chosen.score,
+      feedback: chosen.feedback,
+      ratingToken: chosen.ratingToken,
+    });
+    const tamperedRes = await savePost(tamperedReq);
+    expect(tamperedRes.status).toBe(403);
   });
 });
 

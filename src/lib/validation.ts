@@ -13,6 +13,7 @@ import type {
   AllowedImageMime,
   DatingApp,
   DeleteOpenerRequest,
+  ImprovedVariantItem,
   ImproveResponse,
   RatingMode,
   SavedQueryParams,
@@ -458,8 +459,13 @@ export function parseRateResult(raw: string): ParsedRateResult {
   };
 }
 
+const DEFAULT_IMPROVED_VARIANT_SCORE = 8;
+const DEFAULT_IMPROVED_VARIANT_FEEDBACK =
+  "AI-improved opener tailored from your draft.";
+
 /**
  * Parses and validates the AI opener improvement JSON output, capping at 3 variants.
+ * Supports both structured `{ text, score, feedback }` items and plain string fallbacks.
  */
 export function parseImproveResult(raw: string): ImproveResponse {
   const parsed: unknown = JSON.parse(extractJsonString(raw));
@@ -467,15 +473,48 @@ export function parseImproveResult(raw: string): ImproveResponse {
     throw new Error("Improve result must include a variants array");
   }
 
-  const variants = parsed.variants
-    .filter((item): item is string => typeof item === "string")
-    .map((item) => item.trim())
-    .filter((item) => item.length > 0)
-    .slice(0, 3);
+  const items: ImprovedVariantItem[] = [];
 
-  if (variants.length === 0) {
-    throw new Error("Improve result must include at least one non-empty variant");
+  for (const entry of parsed.variants) {
+    if (typeof entry === "string") {
+      const text = entry.trim().slice(0, MAX_OPENER_LENGTH);
+      if (text.length === 0) continue;
+
+      items.push({
+        text,
+        score: DEFAULT_IMPROVED_VARIANT_SCORE,
+        feedback: DEFAULT_IMPROVED_VARIANT_FEEDBACK,
+      });
+    } else if (isRecord(entry) && typeof entry.text === "string") {
+      const text = entry.text.trim().slice(0, MAX_OPENER_LENGTH);
+      if (text.length === 0) continue;
+
+      const rawScore =
+        typeof entry.score === "number" && Number.isFinite(entry.score)
+          ? Math.round(entry.score)
+          : DEFAULT_IMPROVED_VARIANT_SCORE;
+      const score = Math.max(MIN_PUBLIC_SCORE, Math.min(10, rawScore));
+
+      const rawFeedback =
+        typeof entry.feedback === "string" && entry.feedback.trim().length > 0
+          ? entry.feedback.trim()
+          : DEFAULT_IMPROVED_VARIANT_FEEDBACK;
+      const feedback = rawFeedback.slice(0, MAX_FEEDBACK_LENGTH);
+
+      items.push({ text, score, feedback });
+    }
+
+    if (items.length >= 3) break;
   }
 
-  return { variants };
+  if (items.length === 0) {
+    throw new Error(
+      "Improve result must include at least one non-empty variant"
+    );
+  }
+
+  return {
+    variants: items.map((item) => item.text),
+    items,
+  };
 }

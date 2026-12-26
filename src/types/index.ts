@@ -33,8 +33,16 @@ export type RateResponse = {
   ratingToken: string;
 };
 
+export type ImprovedVariantItem = {
+  text: string;
+  score: number;
+  feedback: string;
+  ratingToken?: string;
+};
+
 export type ImproveResponse = {
   variants: string[];
+  items?: ImprovedVariantItem[];
 };
 
 export type SavedTab = "my" | "bookmarked";

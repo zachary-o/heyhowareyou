@@ -5,6 +5,8 @@ import { AlertCircle, Check, Save } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import CopyToClipboard from "./CopyToClipboard";
+import { ScoreRuler } from "./ScoreRuler";
+import { Button } from "./ui/button";
 
 export default function TopOpener({
   opener,
@@ -53,65 +55,57 @@ export default function TopOpener({
 
   return (
     <div
-      className={`rounded-2xl border ${isCurrentUserAuthor ? "border-violet-500/20" : "border-white/10"} bg-white/4 backdrop-blur-xl p-5 transition-all duration-200 hover:border-white/20 hover:bg-white/6`}
+      className={`rounded-2xl border bg-bg-surface p-5 transition-colors duration-200 hover:border-[#cbb69d] shadow-[0_10px_26px_-20px_rgba(42,23,20,0.25)] ${
+        isCurrentUserAuthor
+          ? "border-[1.5px] border-text-primary"
+          : "border-border-subtle"
+      }`}
     >
-      <p
-        className="text-white/80 text-base leading-relaxed mb-3"
-        style={{ fontFamily: "var(--font-serif)" }}
-      >
+      <p className="text-text-primary text-base leading-relaxed mb-3">
         {opener.text}
       </p>
 
       <div className="flex items-center justify-between gap-2">
-        {/* Score badge */}
-        <span
-          className="text-xs font-bold px-2 py-1 rounded-lg"
-          style={{
-            background: "rgba(74, 222, 128, 0.1)",
-            color: "var(--score-strong)",
-          }}
-        >
-          {opener.score}/10
-        </span>
+        <ScoreRuler score={opener.score} variant="compact" />
 
         {/* Actions */}
         <div className="flex items-center gap-1.5">
           {isCurrentUserAuthor && (
-            <span className="text-xs text-violet-500 px-2 py-1 rounded-lg border border-violet-600">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-text-primary px-2 py-1 rounded-full border border-border-strong bg-bg-subtle">
               yours
             </span>
           )}
 
           {error && (
             <span title={error}>
-              <AlertCircle size={14} className="text-red-400/70" />
+              <AlertCircle
+                size={14}
+                aria-hidden="true"
+                className="text-score-weak"
+              />
             </span>
           )}
 
           {!isCurrentUserAuthor && (
-            <button
+            <Button
               type="button"
+              variant={saved ? "secondary" : "ghost"}
+              size="sm"
               onClick={() => void handleToggleSave()}
               disabled={saving}
               aria-label={saved ? "Remove bookmark" : "Bookmark opener"}
-              className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                saved
-                  ? "hover:bg-white/5"
-                  : "text-white/30 hover:text-white/60 hover:bg-white/5"
-              }`}
-              style={saved ? { color: "var(--score-strong)" } : undefined}
             >
               {saving ? (
-                <span className="w-3 h-3 border border-white/40 border-t-white rounded-full animate-spin" />
+                <span className="w-3 h-3 border-2 border-current/30 border-t-current rounded-full animate-spin" />
               ) : saved ? (
                 <>
-                  <Check size={14} />
-                  <span className="text-xs">Saved</span>
+                  <Check size={14} aria-hidden="true" />
+                  Saved
                 </>
               ) : (
-                <Save size={14} />
+                <Save size={14} aria-hidden="true" />
               )}
-            </button>
+            </Button>
           )}
 
           <CopyToClipboard text={opener.text} />

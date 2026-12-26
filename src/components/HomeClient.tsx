@@ -9,21 +9,27 @@ import {
   MAX_SCREENSHOTS,
   MIN_PUBLIC_SCORE,
 } from "@/consts";
-import { emitFlamesUpdated } from "@/lib/credits-events";
+import {
+  getLatestKnownCredits,
+  subscribeCredits,
+  syncCreditsFromServer,
+} from "@/lib/credits-events";
 import { trackEvent } from "@/lib/analytics";
 import { compressImageFiles } from "@/lib/image-compression";
 import { SITE_NAME } from "@/lib/site";
+import { cn } from "@/lib/utils";
 import type {
   DatingApp,
+  ImprovedVariantItem,
   ImproveResponse,
   RateResponse,
   RatingMode,
   Result,
   ScreenshotPayload,
 } from "@/types";
-import { getScoreColor } from "@/utils";
-import { SignInButton, useUser } from "@clerk/nextjs";
-import Link from "next/link";
+import { getScoreTier } from "@/utils";
+import { SignInButton, useAuth, useUser } from "@clerk/nextjs";
+import { Bookmark, Check, Sparkles, X } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -35,6 +41,10 @@ import { toast } from "sonner";
 import BuyFlamesModal from "./BuyFlamesModal";
 import CopyToClipboard from "./CopyToClipboard";
 import { DatingAppIcon } from "./DatingAppIcon";
+import { FlameIcon } from "./FlameIcon";
+import { PageHeader } from "./PageHeader";
+import { ScoreRuler } from "./ScoreRuler";
+import { Button } from "./ui/button";
 import { Skeleton } from "./ui/skeleton";
 
 type ScreenshotPreview = {
@@ -80,6 +90,9 @@ async function readJsonSafe<T>(
   }
 }
 
+const FIELD_LABEL_CLASS =
+  "text-[11px] font-semibold uppercase tracking-widest text-text-muted";
+
 export default function HomeClient({
   defaultApp,
   heading,
@@ -94,8 +107,14 @@ export default function HomeClient({
   const [sharing, setSharing] = useState(false);
   const [shared, setShared] = useState(false);
   const [improving, setImproving] = useState(false);
-  const [improvedVariants, setImprovedVariants] = useState<string[] | null>(
-    null
+  const [improvedVariants, setImprovedVariants] = useState<
+    ImprovedVariantItem[] | null
+  >(null);
+  const [savingVariants, setSavingVariants] = useState<Record<number, boolean>>(
+    {}
+  );
+  const [savedVariants, setSavedVariants] = useState<Record<number, boolean>>(
+    {}
   );
   const [error, setError] = useState("");
   const [insufficientCredits, setInsufficientCredits] = useState(false);
@@ -113,8 +132,7 @@ export default function HomeClient({
   >([]);
   const [compressing, setCompressing] = useState(false);
 
-  // Credits & purchase return state
-  const [credits, setCredits] = useState<number | null>(null);
+  // Purchase return & modal state
   const [buyModalOpen, setBuyModalOpen] = useState(false);
   const [purchaseBanner, setPurchaseBanner] = useState(false);
   const [updatingCredits, setUpdatingCredits] = useState(false);
@@ -123,7 +141,14 @@ export default function HomeClient({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const savedOpenerRef = useRef<string | null>(null);
   const activePreviewUrlsRef = useRef<string[]>([]);
-  const { isSignedIn, user } = useUser();
+  const { getToken } = useAuth();
+  const { isLoaded, isSignedIn, user } = useUser();
+  const storeCredits = useSyncExternalStore(
+    subscribeCredits,
+    getLatestKnownCredits,
+    () => null
+  );
+  const credits = isSignedIn ? storeCredits : null;
   const submitModifierKey = useSyncExternalStore(
     noopSubscribe,
     getClientSubmitModifierKey,
@@ -140,19 +165,12 @@ export default function HomeClient({
     activePreviewUrlsRef.current = [];
   }, []);
 
-  const fetchCredits = useCallback(async (): Promise<number | null> => {
-    try {
-      const res = await fetch("/api/credits");
-      const data = await readJsonSafe<{ credits: number }>(res);
-      const nextCredits = typeof data.credits === "number" ? data.credits : 0;
-      setCredits(nextCredits);
-      emitFlamesUpdated(nextCredits);
-      return nextCredits;
-    } catch {
-      setCredits(0);
-      return null;
-    }
-  }, []);
+  const fetchCredits = useCallback(
+    async (force = true): Promise<number | null> => {
+      return syncCreditsFromServer(getToken, { force });
+    },
+    [getToken]
+  );
 
   useEffect(() => {
     textareaRef.current?.focus();
@@ -165,10 +183,9 @@ export default function HomeClient({
   }, [revokeAllPreviewUrls]);
 
   useEffect(() => {
-    if (isSignedIn) {
-      void fetchCredits();
-    }
-  }, [isSignedIn, fetchCredits]);
+    if (!isLoaded || !isSignedIn || storeCredits !== null) return;
+    void fetchCredits(false);
+  }, [isLoaded, isSignedIn, storeCredits, fetchCredits]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -267,6 +284,8 @@ export default function HomeClient({
     setSaved(false);
     setShared(false);
     setImprovedVariants(null);
+    setSavingVariants({});
+    setSavedVariants({});
     savedOpenerRef.current = null;
 
     try {
@@ -491,11 +510,24 @@ export default function HomeClient({
         throw new Error(data.error || "Failed to improve opener.");
       }
 
-      if (!Array.isArray(data.variants) || data.variants.length === 0) {
+      const nextItems: ImprovedVariantItem[] =
+        Array.isArray(data.items) && data.items.length > 0
+          ? data.items
+          : Array.isArray(data.variants)
+            ? data.variants.map((text) => ({
+                text,
+                score: 8,
+                feedback: "AI-improved opener tailored from your draft.",
+              }))
+            : [];
+
+      if (nextItems.length === 0) {
         throw new Error("No improved variants were returned.");
       }
 
-      setImprovedVariants(data.variants);
+      setSavingVariants({});
+      setSavedVariants({});
+      setImprovedVariants(nextItems);
       void fetchCredits();
     } catch (e: unknown) {
       const message =
@@ -504,6 +536,53 @@ export default function HomeClient({
       toast.error(message);
     } finally {
       setImproving(false);
+    }
+  };
+
+  const handleSaveVariant = async (
+    index: number,
+    item: ImprovedVariantItem
+  ) => {
+    if (savingVariants[index] || savedVariants[index]) return;
+    if (!item.ratingToken) {
+      const message = "Missing verification token for this rewrite.";
+      setError(message);
+      toast.error(message);
+      return;
+    }
+
+    setSavingVariants((prev) => ({ ...prev, [index]: true }));
+    setError("");
+
+    try {
+      const res = await fetch("/api/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          opener: item.text,
+          score: item.score,
+          feedback: item.feedback,
+          ratingToken: item.ratingToken,
+        }),
+      });
+      const data = await readJsonSafe<{ id: string }>(res);
+      if (!res.ok || !data.id) {
+        throw new Error(data.error || "Failed to save.");
+      }
+
+      setSavedVariants((prev) => ({ ...prev, [index]: true }));
+      toast.success("Saved to My Openers");
+      trackEvent(
+        "opener_saved",
+        { score: item.score, source: "improved_variant" },
+        user?.id
+      );
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : "Failed to save.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setSavingVariants((prev) => ({ ...prev, [index]: false }));
     }
   };
 
@@ -517,12 +596,6 @@ export default function HomeClient({
     setOpener(e.target.value);
   };
 
-  const getScoreLabel = (score: number) => {
-    if (score <= 3) return "Weak";
-    if (score <= 6) return "Average";
-    return "Strong";
-  };
-
   const reset = () => {
     revokeAllPreviewUrls();
     savedOpenerRef.current = null;
@@ -531,6 +604,8 @@ export default function HomeClient({
     setSaved(false);
     setShared(false);
     setImprovedVariants(null);
+    setSavingVariants({});
+    setSavedVariants({});
     setError("");
     setInsufficientCredits(false);
     setMode("basic");
@@ -547,136 +622,128 @@ export default function HomeClient({
   const hasEnoughCreditsForImprove =
     credits === null || credits >= IMPROVE_COST;
 
+  const modeTabClass = (active: boolean) =>
+    cn(
+      "flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer",
+      active
+        ? "bg-bg-surface text-text-primary shadow-sm border border-border-subtle"
+        : "text-text-secondary hover:text-text-primary border border-transparent"
+    );
+
   return (
-    <div className="w-full min-h-[calc(100svh-8rem)] flex flex-col items-center justify-center">
-      {/* Header */}
-      <div className="relative z-10 mb-8 sm:mb-10 w-full max-w-lg text-center">
-        {purchaseBanner && (
-          <div
-            role="status"
-            className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-green-400/25 bg-green-400/10 px-4 py-3 text-left text-xs sm:text-sm text-white/90 backdrop-blur-xl"
-          >
-            <div>
-              <p className="font-semibold text-green-300">
-                🔥 Purchase confirmed — thank you!
-              </p>
-              {updatingCredits && (
-                <p className="text-xs text-white/60 mt-0.5">
-                  Updating your Flames balance...
-                </p>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setPurchaseBanner(false)}
-              aria-label="Dismiss purchase confirmation"
-              className="shrink-0 rounded-lg px-2 py-1 text-xs text-white/50 hover:text-white/90 hover:bg-white/10 transition-colors cursor-pointer"
-            >
-              ✕
-            </button>
-          </div>
-        )}
-
-        <div className="inline-flex items-center gap-2 mb-4 px-3 py-1 rounded-full border border-white/10 bg-white/5 text-[11px] sm:text-xs text-white/50 tracking-wide">
-          <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse shrink-0" />
-          {badgeText ??
-            "Calibrated on real dating app openers that actually get replies"}
-        </div>
-
-        <h1
-          className="text-4xl sm:text-5xl font-bold text-white tracking-tight mb-3"
-          style={{ fontFamily: "var(--font-serif)", letterSpacing: "-0.03em" }}
+    <div className="w-full flex flex-col">
+      {purchaseBanner && (
+        <div
+          role="status"
+          className="mb-6 flex items-center justify-between gap-3 rounded-2xl border border-score-strong-border bg-score-strong-soft px-4 py-3 text-left text-xs sm:text-sm"
         >
-          {heading ?? SITE_NAME}
-        </h1>
-
-        <p className="text-white/50 text-sm sm:text-base max-w-sm mx-auto leading-relaxed">
-          {subtitle ?? (
-            <>
-              Because &ldquo;Hey, how are you&rdquo; isn&apos;t working — get
-              honest feedback before you hit send.
-            </>
-          )}
-        </p>
-
-        {/* Credits badge (desktop; mobile uses MobileHeader) */}
-        {isSignedIn && credits !== null && (
-          <div className="hidden md:inline-flex items-center gap-2 mt-4 px-4 py-1.5 rounded-full border border-white/10 bg-white/5 text-xs">
-            <span aria-hidden="true">🔥</span>
-            <span className="text-white/70 font-medium">{credits} Flames</span>
-            <button
-              type="button"
-              className="font-semibold cursor-pointer transition-all duration-200 text-transparent bg-clip-text"
-              style={{ backgroundImage: "var(--accent-gradient)" }}
-              onClick={() => setBuyModalOpen(true)}
-            >
-              + Buy
-            </button>
+          <div>
+            <p className="font-semibold text-score-strong-text inline-flex items-center gap-1.5">
+              <Check size={14} aria-hidden="true" />
+              Purchase confirmed — thank you!
+            </p>
+            {updatingCredits && (
+              <p className="text-xs text-text-secondary mt-0.5">
+                Updating your Flames balance...
+              </p>
+            )}
           </div>
-        )}
-      </div>
+          <button
+            type="button"
+            onClick={() => setPurchaseBanner(false)}
+            aria-label="Dismiss purchase confirmation"
+            className="shrink-0 rounded-lg p-1.5 text-text-secondary hover:text-text-primary hover:bg-bg-surface/70 transition-colors cursor-pointer"
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      <PageHeader
+        title={heading ?? SITE_NAME}
+        subtitle={
+          subtitle ?? (
+            <>
+              Most Tinder, Hinge, and Bumble matches die on the first message —
+              generic lines like &ldquo;Hey, how are you&rdquo; get buried in
+              seconds. Paste your draft opener (and optional profile
+              screenshots) for an instant 1–10 score, honest critique, and
+              sharper rewrites before you hit send.
+            </>
+          )
+        }
+      >
+        <div className="mt-4 inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full border border-[#d9c5ab] bg-bg-bubble text-xs sm:text-[13px] font-bold text-text-primary shadow-2xs">
+          <span className="w-2 h-2 rounded-full bg-score-strong ring-3 ring-score-strong/20 animate-pulse shrink-0" />
+          <span>
+            {badgeText ??
+              "Calibrated on real dating app openers that actually get replies"}
+          </span>
+        </div>
+      </PageHeader>
 
       {/* Card */}
-      <div className="relative z-10 w-full max-w-lg">
-        <div
-          className="rounded-2xl border backdrop-blur-xl overflow-hidden shadow-2xl shadow-black/50"
-          style={{
-            backgroundColor: "var(--bg-glass)",
-            borderColor: "var(--border-glass)",
-          }}
-        >
+      <div className="w-full">
+        <div className="rounded-2xl border border-border-subtle bg-bg-surface overflow-hidden shadow-[0_10px_26px_-16px_rgba(42,23,20,0.18)]">
           {!result ? (
             <>
               {/* Mode toggle */}
-              <div className="flex gap-2 p-4 pb-0">
-                <button
-                  type="button"
-                  onClick={() => setMode("basic")}
-                  className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer border ${
-                    mode === "basic"
-                      ? "bg-white/8 text-white/85 border-white/15"
-                      : "bg-transparent text-white/35 border-transparent hover:text-white/55"
-                  }`}
+              <div className="p-3 sm:p-4 pb-0">
+                <div
+                  role="tablist"
+                  aria-label="Rating mode"
+                  className="flex gap-1 p-1 rounded-xl bg-bg-subtle border border-border-bubble"
                 >
-                  Basic rating
-                  <span className="ml-1 text-white/40">· Free</span>
-                </button>
-
-                {isSignedIn ? (
                   <button
                     type="button"
-                    onClick={() => setMode("full")}
-                    className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer border ${
-                      mode === "full"
-                        ? "bg-pink-500/15 text-white/90 border-pink-500/30"
-                        : "bg-transparent text-white/35 border-transparent hover:text-white/55"
-                    }`}
+                    role="tab"
+                    aria-selected={mode === "basic"}
+                    onClick={() => setMode("basic")}
+                    className={modeTabClass(mode === "basic")}
                   >
-                    🔥 Full context
-                    <span className="ml-1 text-pink-300/75">
-                      · {FULL_CONTEXT_COST} Flames
-                    </span>
+                    Basic rating
+                    <span className="text-text-muted font-medium">· Free</span>
                   </button>
-                ) : (
-                  <SignInButton mode="modal">
+
+                  {isSignedIn ? (
                     <button
                       type="button"
-                      className="flex-1 py-2.5 px-3 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer bg-transparent text-white/35 border border-transparent hover:text-white/55"
+                      role="tab"
+                      aria-selected={mode === "full"}
+                      onClick={() => setMode("full")}
+                      className={modeTabClass(mode === "full")}
                     >
-                      🔥 Full context
-                      <span className="ml-1 text-pink-300/50">· Sign in</span>
+                      Full context
+                      <span className="inline-flex items-center gap-1 text-accent-flame font-bold">
+                        · {FULL_CONTEXT_COST}
+                        <FlameIcon size={12} />
+                      </span>
                     </button>
-                  </SignInButton>
-                )}
+                  ) : (
+                    <SignInButton mode="modal">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={false}
+                        className={modeTabClass(false)}
+                      >
+                        Full context
+                        <span className="inline-flex items-center gap-1 text-accent-flame font-bold">
+                          · Sign in
+                        </span>
+                      </button>
+                    </SignInButton>
+                  )}
+                </div>
               </div>
 
               {/* Full context options */}
               {mode === "full" && (
-                <div className="px-4 pt-3 space-y-3">
+                <div className="px-3 sm:px-4 pt-4 space-y-4">
                   {/* App selector (universal homepage only) */}
                   {!defaultApp && (
                     <div>
-                      <p className="text-xs text-white/40 mb-2 uppercase tracking-widest">
+                      <p className={cn(FIELD_LABEL_CLASS, "mb-2")}>
                         Dating app
                       </p>
                       <div className="flex flex-wrap gap-2">
@@ -684,14 +751,16 @@ export default function HomeClient({
                           <button
                             key={app}
                             type="button"
+                            aria-pressed={selectedApp === app}
                             onClick={() =>
                               setSelectedApp(selectedApp === app ? "" : app)
                             }
-                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer border ${
+                            className={cn(
+                              "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer border",
                               selectedApp === app
-                                ? "bg-pink-500/20 text-white/90 border-pink-500/40"
-                                : "bg-white/5 text-white/45 border-white/10 hover:text-white/70"
-                            }`}
+                                ? "bg-text-primary text-bg-surface border-text-primary"
+                                : "bg-bg-canvas text-text-secondary border-border-subtle hover:text-text-primary hover:border-[#cbb69d]"
+                            )}
                           >
                             <DatingAppIcon app={app} />
                             {app}
@@ -703,11 +772,11 @@ export default function HomeClient({
 
                   {/* Screenshot upload */}
                   <div>
-                    <p className="text-xs text-white/40 mb-2 uppercase tracking-widest">
+                    <p className={cn(FIELD_LABEL_CLASS, "mb-2")}>
                       {defaultApp
                         ? `${defaultApp} profile screenshots`
                         : "Profile screenshots"}{" "}
-                      <span className="text-white/30 normal-case">
+                      <span className="text-text-muted normal-case tracking-normal font-medium">
                         (optional, up to {MAX_SCREENSHOTS})
                       </span>
                     </p>
@@ -725,7 +794,7 @@ export default function HomeClient({
                         type="button"
                         disabled={compressing}
                         onClick={() => fileInputRef.current?.click()}
-                        className="w-full py-3.5 px-3 rounded-xl text-xs text-white/40 border border-dashed border-white/15 hover:border-white/30 hover:text-white/65 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-wait"
+                        className="w-full py-4 px-3 rounded-xl text-sm font-medium text-text-secondary border-[1.5px] border-dashed border-[#cbb69d] bg-bg-canvas hover:border-text-primary hover:text-text-primary transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-wait"
                       >
                         {compressing
                           ? "Compressing..."
@@ -739,7 +808,7 @@ export default function HomeClient({
                           {screenshotPreviews.map((preview, i) => (
                             <div
                               key={preview.url}
-                              className="relative aspect-square rounded-xl overflow-hidden border border-white/10 bg-white/5"
+                              className="relative aspect-square rounded-xl overflow-hidden border border-border-subtle bg-bg-subtle"
                             >
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
@@ -751,18 +820,17 @@ export default function HomeClient({
                                 type="button"
                                 aria-label="Remove screenshot"
                                 onClick={() => removeScreenshot(i)}
-                                className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full flex items-center justify-center text-white/90 text-xs cursor-pointer transition-colors hover:bg-black/90"
-                                style={{ backgroundColor: "var(--bg-canvas)" }}
+                                className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full flex items-center justify-center bg-text-primary text-bg-surface cursor-pointer transition-colors hover:bg-[#3d231e]"
                               >
-                                ✕
+                                <X size={14} aria-hidden="true" />
                               </button>
                             </div>
                           ))}
                         </div>
 
                         {compressing && (
-                          <div className="flex items-center gap-2 text-xs text-white/50">
-                            <span className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                          <div className="flex items-center gap-2 text-xs text-text-secondary">
+                            <span className="w-3 h-3 border-2 border-border-subtle border-t-accent-flame rounded-full animate-spin" />
                             Compressing...
                           </div>
                         )}
@@ -772,7 +840,7 @@ export default function HomeClient({
                             type="button"
                             disabled={compressing}
                             onClick={() => fileInputRef.current?.click()}
-                            className="text-xs text-white/40 hover:text-white/70 transition-colors cursor-pointer disabled:opacity-50"
+                            className="text-xs font-semibold text-accent-flame hover:text-accent-flame-hover transition-colors cursor-pointer disabled:opacity-50"
                           >
                             + Add screenshot ({screenshotPreviews.length}/
                             {MAX_SCREENSHOTS})
@@ -781,135 +849,107 @@ export default function HomeClient({
                       </div>
                     )}
 
-                    <p className="mt-2 text-[11px] text-white/35 leading-snug">
+                    <p className="mt-2 text-[11px] text-text-muted leading-snug">
                       Screenshots are compressed on your device and never stored
                       on our servers.
                     </p>
                   </div>
-
-                  <div className="h-px bg-white/5" />
                 </div>
               )}
 
-              {/* Textarea */}
-              <div className="relative">
-                <textarea
-                  ref={textareaRef}
-                  value={opener}
-                  onChange={handleChange}
-                  onKeyDown={handleKeyDown}
-                  placeholder={
-                    defaultApp
-                      ? `Type your ${defaultApp} opener here...`
-                      : "Type your opener here..."
-                  }
-                  rows={5}
-                  maxLength={MAX_OPENER_LENGTH}
-                  className="w-full bg-transparent text-white/90 placeholder-white/25 resize-none p-4 sm:p-5 pb-3 text-base sm:text-lg focus:outline-none leading-relaxed"
-                  style={{ fontFamily: "var(--font-serif)" }}
-                />
-                <div className="px-4 sm:px-5 pb-2 text-right text-xs text-white/25">
-                  {opener.length}/{MAX_OPENER_LENGTH}
+              {/* Message bubble input */}
+              <div className="p-3 sm:p-4">
+                <div className="rounded-xl border border-border-bubble bg-bg-bubble focus-within:border-text-primary transition-colors">
+                  <label htmlFor="opener-input" className="sr-only">
+                    Your opener
+                  </label>
+                  <textarea
+                    id="opener-input"
+                    ref={textareaRef}
+                    value={opener}
+                    onChange={handleChange}
+                    onKeyDown={handleKeyDown}
+                    placeholder={
+                      defaultApp
+                        ? `Type your ${defaultApp} opener here...`
+                        : "Type your opener here..."
+                    }
+                    rows={5}
+                    maxLength={MAX_OPENER_LENGTH}
+                    className="w-full bg-transparent text-text-primary placeholder:text-text-muted resize-none p-4 pb-2 text-base leading-relaxed focus:outline-none"
+                  />
+                  <div className="px-4 pb-3 flex items-center justify-between text-xs text-text-muted">
+                    <span>First message preview</span>
+                    <span>
+                      {opener.length}/{MAX_OPENER_LENGTH}
+                    </span>
+                  </div>
                 </div>
               </div>
 
-              <div className="h-px bg-white/10 mx-4 sm:mx-5" />
-
-              <div className="flex items-center justify-between px-4 sm:px-5 py-3">
-                {submitModifierKey && (
-                  <span className="text-xs text-white/25 hidden sm:[@media(hover:hover)_and_(pointer:fine)]:block">
+              <div className="flex items-center justify-between gap-3 px-3 sm:px-4 pb-3 sm:pb-4">
+                {submitModifierKey ? (
+                  <span className="text-xs text-text-muted hidden sm:[@media(hover:hover)_and_(pointer:fine)]:block">
                     {submitModifierKey} + Enter to submit
                   </span>
+                ) : (
+                  <span />
                 )}
 
                 {mode === "full" && !hasEnoughCreditsForFull ? (
-                  <button
+                  <Button
                     type="button"
-                    className="ml-auto flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold cursor-pointer text-white transition-all duration-200"
-                    style={{ background: "var(--accent-gradient)" }}
+                    variant="flame"
+                    size="lg"
+                    className="ml-auto"
                     onClick={() => setBuyModalOpen(true)}
                   >
-                    🔥 Buy Flames
-                  </button>
+                    <FlameIcon size={15} />
+                    Buy Flames
+                  </Button>
                 ) : (
-                  <button
+                  <Button
                     type="button"
+                    variant="default"
+                    size="lg"
+                    className="ml-auto"
                     onClick={handleSubmit}
                     disabled={!opener.trim() || loading || compressing}
-                    className="ml-auto flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition-all duration-200 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed bg-white/10"
-                    style={
-                      opener.trim() && !loading && !compressing
-                        ? { background: "var(--accent-gradient)" }
-                        : undefined
-                    }
                   >
                     {loading ? (
                       <>
-                        <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                        <span className="w-3.5 h-3.5 border-2 border-bg-surface/40 border-t-bg-surface rounded-full animate-spin" />
                         Analyzing...
                       </>
                     ) : mode === "full" ? (
-                      <>Rate it · {FULL_CONTEXT_COST} 🔥</>
+                      <>
+                        Check opener · {FULL_CONTEXT_COST}
+                        <FlameIcon size={14} />
+                      </>
                     ) : (
-                      <>Rate it →</>
+                      <>Check opener →</>
                     )}
-                  </button>
+                  </Button>
                 )}
               </div>
             </>
           ) : (
-            <div className="p-5 sm:p-8">
-              {/* Score ring */}
-              <div className="flex flex-col items-center mb-6">
-                <div
-                  className="relative w-28 h-28 rounded-full flex items-center justify-center mb-3"
-                  style={{
-                    background: `conic-gradient(${getScoreColor(result.score)} ${result.score * 10}%, rgba(255,255,255,0.05) 0%)`,
-                  }}
-                >
-                  <div
-                    className="absolute inset-2 rounded-full flex flex-col items-center justify-center"
-                    style={{ backgroundColor: "var(--bg-canvas)" }}
-                  >
-                    <span
-                      className="text-3xl font-bold"
-                      style={{
-                        color: getScoreColor(result.score),
-                        fontFamily: "var(--font-serif)",
-                      }}
-                    >
-                      {result.score}
-                    </span>
-                    <span className="text-white/30 text-xs">/10</span>
-                  </div>
-                </div>
-                <span
-                  className="text-lg font-semibold tracking-wide"
-                  style={{ color: getScoreColor(result.score) }}
-                >
-                  {result.verdict || `${getScoreLabel(result.score)} Opener`}
-                </span>
-              </div>
+            <div className="p-4 sm:p-6 space-y-4">
+              {/* Score ruler */}
+              <ScoreRuler score={result.score} verdict={result.verdict} />
 
               {/* Original opener */}
-              <div className="mb-4 px-4 py-3 rounded-xl bg-white/5 border border-white/10">
-                <p className="text-xs text-white/35 mb-1 uppercase tracking-widest">
-                  Your opener
-                </p>
-                <p
-                  className="text-white/75 text-sm italic"
-                  style={{ fontFamily: "var(--font-serif)" }}
-                >
+              <div className="rounded-xl border border-border-bubble bg-bg-bubble px-4 py-3">
+                <p className={cn(FIELD_LABEL_CLASS, "mb-1")}>Your opener</p>
+                <p className="text-text-primary text-base leading-relaxed">
                   {opener}
                 </p>
               </div>
 
               {/* Feedback */}
-              <div className="mb-4 px-4 py-3 rounded-xl bg-white/5 border border-white/10">
-                <p className="text-xs text-white/35 mb-1 uppercase tracking-widest">
-                  Feedback
-                </p>
-                <p className="text-white/85 text-sm leading-relaxed">
+              <div className="rounded-xl border border-border-subtle bg-bg-surface px-4 py-3">
+                <p className={cn(FIELD_LABEL_CLASS, "mb-1")}>Feedback</p>
+                <p className="text-text-secondary text-sm leading-relaxed">
                   {result.feedback}
                 </p>
               </div>
@@ -917,17 +957,17 @@ export default function HomeClient({
               {/* Improving skeletons */}
               {improving && (
                 <div
-                  className="mb-4 space-y-2.5"
+                  className="space-y-2.5"
                   aria-label="Generating improved openers"
                 >
                   {[0, 1, 2].map((item) => (
                     <div
                       key={item}
-                      className="px-4 py-3 rounded-xl border border-purple-500/20 bg-purple-500/5 space-y-2"
+                      className="px-4 py-3 rounded-xl border border-accent-flame-border bg-accent-flame-soft space-y-2"
                     >
-                      <Skeleton className="h-3 w-20 bg-white/10" />
-                      <Skeleton className="h-4 w-full bg-white/10" />
-                      <Skeleton className="h-4 w-4/5 bg-white/10" />
+                      <Skeleton className="h-3 w-20 bg-accent-flame-border/60" />
+                      <Skeleton className="h-4 w-full bg-accent-flame-border/60" />
+                      <Skeleton className="h-4 w-4/5 bg-accent-flame-border/60" />
                     </div>
                   ))}
                 </div>
@@ -935,29 +975,85 @@ export default function HomeClient({
 
               {/* Improved variants */}
               {improvedVariants && improvedVariants.length > 0 && (
-                <div className="mb-4 space-y-2.5">
-                  <p className="text-xs text-purple-300/70 uppercase tracking-widest px-1">
-                    ✨ Improved openers
+                <div className="space-y-2.5">
+                  <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-accent-flame px-1">
+                    <Sparkles size={13} aria-hidden="true" />
+                    Sharper rewrites
                   </p>
-                  {improvedVariants.map((variant, index) => (
-                    <div
-                      key={`${index}-${variant}`}
-                      className="px-4 py-3 rounded-xl border border-purple-500/25 bg-purple-500/5"
-                    >
-                      <div className="flex items-center justify-between gap-2 mb-1">
-                        <span className="text-[11px] font-semibold uppercase tracking-widest text-purple-300/80">
-                          Option {index + 1}
-                        </span>
-                        <CopyToClipboard text={variant} />
-                      </div>
-                      <p
-                        className="text-white/90 text-sm italic leading-relaxed"
-                        style={{ fontFamily: "var(--font-serif)" }}
+                  {improvedVariants.map((item, index) => {
+                    const isVariantSaving = Boolean(savingVariants[index]);
+                    const isVariantSaved = Boolean(savedVariants[index]);
+                    const tier = getScoreTier(item.score);
+
+                    return (
+                      <div
+                        key={`${index}-${item.text}`}
+                        className="rounded-xl border border-accent-flame-border bg-accent-flame-soft px-4 py-3"
                       >
-                        {variant}
-                      </p>
-                    </div>
-                  ))}
+                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] font-bold uppercase tracking-widest text-accent-flame">
+                              Option {index + 1}
+                            </span>
+                            <span
+                              className="px-2 py-0.5 rounded-full text-[11px] font-bold border"
+                              style={{
+                                backgroundColor: tier.softBg,
+                                borderColor: tier.softBorder,
+                                color: tier.softText,
+                              }}
+                            >
+                              {item.score}/10
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1">
+                            {item.ratingToken && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleSaveVariant(index, item)
+                                }
+                                disabled={isVariantSaving || isVariantSaved}
+                                aria-label={
+                                  isVariantSaved
+                                    ? `Option ${index + 1} saved to My Openers`
+                                    : `Save option ${index + 1} to My Openers`
+                                }
+                                className={cn(
+                                  "inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg border transition-colors cursor-pointer disabled:cursor-default",
+                                  isVariantSaved
+                                    ? "bg-score-strong-soft border-score-strong-border text-score-strong-text"
+                                    : "bg-bg-surface border-border-subtle text-text-primary hover:bg-bg-subtle hover:border-[#cbb69d] disabled:opacity-50"
+                                )}
+                              >
+                                {isVariantSaving ? (
+                                  <>
+                                    <span className="w-3 h-3 border-2 border-current/30 border-t-current rounded-full animate-spin" />
+                                    <span>Saving...</span>
+                                  </>
+                                ) : isVariantSaved ? (
+                                  <>
+                                    <Check size={13} aria-hidden="true" />
+                                    <span>Saved</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Bookmark size={13} aria-hidden="true" />
+                                    <span>Save</span>
+                                  </>
+                                )}
+                              </button>
+                            )}
+                            <CopyToClipboard text={item.text} />
+                          </div>
+                        </div>
+                        <p className="text-text-primary text-base leading-relaxed">
+                          {item.text}
+                        </p>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 
@@ -965,113 +1061,128 @@ export default function HomeClient({
               {!improvedVariants &&
                 (isSignedIn ? (
                   !hasEnoughCreditsForImprove ? (
-                    <button
+                    <Button
                       type="button"
+                      variant="flame"
+                      size="lg"
+                      className="w-full"
                       onClick={() => setBuyModalOpen(true)}
-                      className="w-full mb-2 py-2.5 rounded-xl text-sm font-semibold cursor-pointer flex items-center justify-center gap-2 transition-all duration-200 text-white"
-                      style={{ background: "var(--accent-gradient)" }}
                     >
-                      🔥 Buy Flames to improve
-                    </button>
+                      <FlameIcon size={15} />
+                      Buy Flames to improve
+                    </Button>
                   ) : (
-                    <button
+                    <Button
                       type="button"
+                      variant="flame"
+                      size="lg"
+                      className="w-full"
                       onClick={handleImprove}
                       disabled={improving}
-                      className="w-full mb-2 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 border border-purple-500/30 bg-purple-500/15 text-purple-200 hover:bg-purple-500/20"
                     >
                       {improving ? (
                         <>
-                          <span className="w-3.5 h-3.5 border-2 border-purple-300/40 border-t-purple-300 rounded-full animate-spin" />
+                          <span className="w-3.5 h-3.5 border-2 border-bg-surface/40 border-t-bg-surface rounded-full animate-spin" />
                           Improving...
                         </>
                       ) : (
-                        <>✨ Improve this opener · {IMPROVE_COST} 🔥</>
+                        <>
+                          <Sparkles size={15} aria-hidden="true" />
+                          Improve this opener · {IMPROVE_COST}
+                          <FlameIcon size={14} />
+                        </>
                       )}
-                    </button>
+                    </Button>
                   )
                 ) : (
                   <SignInButton mode="modal">
-                    <button
+                    <Button
                       type="button"
-                      className="w-full mb-2 py-2.5 rounded-xl text-sm font-semibold cursor-pointer flex items-center justify-center gap-2 border border-purple-500/30 bg-purple-500/15 text-purple-200 hover:bg-purple-500/20 transition-all duration-200"
+                      variant="flame"
+                      size="lg"
+                      className="w-full"
                     >
-                      ✨ Sign in to improve opener · {IMPROVE_COST} 🔥
-                    </button>
+                      <Sparkles size={15} aria-hidden="true" />
+                      Sign in to improve · {IMPROVE_COST}
+                      <FlameIcon size={14} />
+                    </Button>
                   </SignInButton>
                 ))}
 
               {/* Save + Share row */}
               {canSave && (
-                <div className="flex gap-2 mb-2">
+                <div className="grid grid-cols-2 gap-2">
                   {isSignedIn ? (
-                    <button
+                    <Button
                       type="button"
+                      variant="secondary"
+                      size="lg"
                       onClick={handleSave}
                       disabled={saving || saved}
-                      className={`flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer disabled:opacity-60 border ${
-                        saved
-                          ? "bg-green-500/10 text-green-300 border-green-500/25"
-                          : "bg-white/6 text-white/65 border-white/10 hover:bg-white/10"
-                      }`}
                     >
-                      {saved ? "✓ Saved" : saving ? "Saving..." : "Save opener"}
-                    </button>
+                      {saved ? (
+                        <>
+                          <Check size={15} aria-hidden="true" />
+                          Saved
+                        </>
+                      ) : (
+                        <>
+                          <Bookmark size={15} aria-hidden="true" />
+                          {saving ? "Saving..." : "Save Opener"}
+                        </>
+                      )}
+                    </Button>
                   ) : (
                     <SignInButton mode="modal">
-                      <button
-                        type="button"
-                        className="flex-1 py-2.5 rounded-xl text-sm font-semibold cursor-pointer transition-all duration-200 bg-white/6 text-white/65 border border-white/10 hover:bg-white/10"
-                      >
+                      <Button type="button" variant="secondary" size="lg">
+                        <Bookmark size={15} aria-hidden="true" />
                         Sign in to save
-                      </button>
+                      </Button>
                     </SignInButton>
                   )}
 
                   {canShare &&
                     (isSignedIn ? (
-                      <button
+                      <Button
                         type="button"
+                        variant="flame"
+                        size="lg"
                         onClick={handleShare}
                         disabled={sharing || shared}
-                        className={`flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer disabled:opacity-60 border ${
-                          shared
-                            ? "bg-pink-500/10 text-pink-300 border-pink-500/30"
-                            : "bg-pink-500/15 text-white/80 border-pink-500/25 hover:bg-pink-500/20"
-                        }`}
                       >
+                        <FlameIcon size={15} />
                         {shared
-                          ? "🔥 Shared!"
+                          ? "Published!"
                           : sharing
-                            ? "Sharing..."
-                            : "🔥 Share it"}
-                      </button>
+                            ? "Publishing..."
+                            : "Publish & Earn"}
+                      </Button>
                     ) : (
                       <SignInButton mode="modal">
-                        <button
-                          type="button"
-                          className="flex-1 py-2.5 rounded-xl text-sm font-semibold cursor-pointer transition-all duration-200 bg-pink-500/15 text-white/80 border border-pink-500/25 hover:brightness-125"
-                        >
-                          Sign in to share
-                        </button>
+                        <Button type="button" variant="flame" size="lg">
+                          <FlameIcon size={15} />
+                          Sign in to publish
+                        </Button>
                       </SignInButton>
                     ))}
                 </div>
               )}
 
               {result.score < MIN_PUBLIC_SCORE && (
-                <p className="text-center text-xs text-white/30 mb-3">
-                  Score {MIN_PUBLIC_SCORE}+ to save or share this opener
+                <p className="text-center text-xs text-text-muted">
+                  Score {MIN_PUBLIC_SCORE}+ to save or publish this opener
                 </p>
               )}
 
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="lg"
+                className="w-full"
                 onClick={reset}
-                className="w-full py-3 rounded-xl text-sm font-semibold text-white/65 border border-white/10 hover:bg-white/10 hover:text-white/85 transition-all duration-200 cursor-pointer"
               >
                 Try another opener
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -1081,31 +1192,22 @@ export default function HomeClient({
             role="alert"
             className="mt-3 flex flex-col items-center gap-2 text-center"
           >
-            <p className="text-red-400/90 text-sm">{error}</p>
+            <p className="text-score-weak-text text-sm font-medium">{error}</p>
             {insufficientCredits && (
-              <button
+              <Button
                 type="button"
+                variant="flame"
+                size="sm"
                 onClick={() => setBuyModalOpen(true)}
-                className="px-4 py-1.5 rounded-xl text-xs font-semibold text-white cursor-pointer transition-all duration-200"
-                style={{ background: "var(--accent-gradient)" }}
               >
-                🔥 Buy Flames
-              </button>
+                <FlameIcon size={13} />
+                Buy Flames
+              </Button>
             )}
           </div>
         )}
       </div>
 
-      <p className="relative z-10 mt-8 sm:mt-10 text-white/20 text-xs text-center">
-        Be honest, be interesting, be yourself
-      </p>
-
-      <Link
-        href="/tips"
-        className="relative z-10 mt-4 text-xs text-white/50 hover:text-white/80 transition-colors text-center"
-      >
-        <span aria-hidden="true">💡</span> Tips &amp; Advice
-      </Link>
       <BuyFlamesModal open={buyModalOpen} onOpenChange={setBuyModalOpen} />
     </div>
   );

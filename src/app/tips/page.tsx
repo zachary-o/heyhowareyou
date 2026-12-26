@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { buildPublicPageMetadata } from "@/lib/site"
 import type { Metadata } from "next"
 import Link from "next/link"
@@ -11,21 +12,16 @@ export const metadata: Metadata = buildPublicPageMetadata({
 
 export default function TipsPage() {
   return (
-    <div className="relative z-10 w-full max-w-2xl p-4">
-      <h1
-        className="text-3xl font-bold text-white mb-2"
-        style={{ fontFamily: "var(--font-serif)", letterSpacing: "-0.03em" }}
-      >
-        Tips &amp; Advice
-      </h1>
-      <p className="text-white/30 text-sm mb-10">
-        The honest truth about dating apps
-      </p>
+    <div className="w-full">
+      <PageHeader
+        title="Tips & Advice"
+        subtitle="The honest truth about dating apps."
+      />
 
-      <div className="flex flex-col gap-10 text-white/60 text-sm leading-relaxed">
+      <div className="flex flex-col gap-10 text-text-secondary text-sm leading-relaxed">
         <section>
           <h2
-            className="text-white/80 text-xl font-bold mb-3"
+            className="text-text-primary text-xl font-bold mb-3"
             style={{ fontFamily: "var(--font-serif)" }}
           >
             A great opener is not a magic pill 💊
@@ -43,11 +39,11 @@ export default function TipsPage() {
           </p>
         </section>
 
-        <div className="h-px bg-white/5" />
+        <div className="h-px bg-bg-subtle" />
 
         <section>
           <h2
-            className="text-white/80 text-xl font-bold mb-3"
+            className="text-text-primary text-xl font-bold mb-3"
             style={{ fontFamily: "var(--font-serif)" }}
           >
             Why openers still matter 📩
@@ -70,11 +66,11 @@ export default function TipsPage() {
           </p>
         </section>
 
-        <div className="h-px bg-white/5" />
+        <div className="h-px bg-bg-subtle" />
 
         <section>
           <h2
-            className="text-white/80 text-xl font-bold mb-3"
+            className="text-text-primary text-xl font-bold mb-3"
             style={{ fontFamily: "var(--font-serif)" }}
           >
             The full picture 🖼️
@@ -85,8 +81,8 @@ export default function TipsPage() {
           </p>
 
           <div className="flex flex-col gap-4">
-            <div className="px-4 py-4 rounded-xl border border-white/10 bg-white/3">
-              <p className="text-white/70 font-semibold mb-1">
+            <div className="px-4 py-4 rounded-xl border border-border-subtle bg-bg-canvas">
+              <p className="text-text-secondary font-semibold mb-1">
                 📸 Photos - the most important thing
               </p>
               <p>
@@ -96,8 +92,8 @@ export default function TipsPage() {
               </p>
             </div>
 
-            <div className="px-4 py-4 rounded-xl border border-white/10 bg-white/3">
-              <p className="text-white/70 font-semibold mb-1">
+            <div className="px-4 py-4 rounded-xl border border-border-subtle bg-bg-canvas">
+              <p className="text-text-secondary font-semibold mb-1">
                 📝 Bio - short and specific
               </p>
               <p>
@@ -108,8 +104,8 @@ export default function TipsPage() {
               </p>
             </div>
 
-            <div className="px-4 py-4 rounded-xl border border-white/10 bg-white/3">
-              <p className="text-white/70 font-semibold mb-1">
+            <div className="px-4 py-4 rounded-xl border border-border-subtle bg-bg-canvas">
+              <p className="text-text-secondary font-semibold mb-1">
                 💬 Opener - that&apos;s where we come in
               </p>
               <p className="mb-2">
@@ -117,7 +113,7 @@ export default function TipsPage() {
                 open-ended question. Be curious, not desperate. The goal is a
                 reply - not a marriage proposal.
               </p>
-              <p className="text-white/40">
+              <p className="text-text-muted">
                 Our AI is calibrated on real dating app openers and proven
                 conversation patterns - so when it scores your message, it knows
                 what actually gets replies.
@@ -126,11 +122,11 @@ export default function TipsPage() {
           </div>
         </section>
 
-        <div className="h-px bg-white/5" />
+        <div className="h-px bg-bg-subtle" />
 
         <section>
           <h2
-            className="text-white/80 text-xl font-bold mb-3"
+            className="text-text-primary text-xl font-bold mb-3"
             style={{ fontFamily: "var(--font-serif)" }}
           >
             The bottom line
@@ -144,8 +140,7 @@ export default function TipsPage() {
         </section>
         <Link
           href="/"
-          className="inline-block mt-6 text-md font-extrabold transition-colors px-3 py-2 rounded-lg text-white text-center"
-          style={{ background: "var(--accent-gradient)" }}
+          className="inline-block mt-6 text-sm font-bold transition-colors px-5 py-2.5 rounded-xl bg-accent-flame text-bg-surface hover:bg-accent-flame-hover text-center"
         >
           Check my opener →
         </Link>

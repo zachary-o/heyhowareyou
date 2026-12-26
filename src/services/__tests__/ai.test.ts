@@ -304,13 +304,12 @@ describe("improveOpenerWithAI", () => {
       fetchImpl: fetchMock,
     });
 
-    expect(result).toEqual({
-      variants: [
-        "Variant one with playful hook?",
-        "Variant two referencing tacos?",
-        "Variant three short and punchy?",
-      ],
-    });
+    expect(result.variants).toEqual([
+      "Variant one with playful hook?",
+      "Variant two referencing tacos?",
+      "Variant three short and punchy?",
+    ]);
+    expect(result.items).toHaveLength(3);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0]!;
@@ -360,12 +359,11 @@ describe("improveOpenerWithAI", () => {
       fetchImpl: fetchMock,
     });
 
-    expect(result).toEqual({
-      variants: [
-        "Your golden retriever looks like the real CEO here.",
-        "Quick question: did the dog pick the cafe?",
-      ],
-    });
+    expect(result.variants).toEqual([
+      "Your golden retriever looks like the real CEO here.",
+      "Quick question: did the dog pick the cafe?",
+    ]);
+    expect(result.items).toHaveLength(2);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0]!;
@@ -549,7 +547,8 @@ describe("Gemini multimodal provider and AI_MOCK", () => {
       fetchImpl: fetchMock,
     });
 
-    expect(result).toEqual({ variants: ["Option A?", "Option B?"] });
+    expect(result.variants).toEqual(["Option A?", "Option B?"]);
+    expect(result.items).toHaveLength(2);
     const [url] = fetchMock.mock.calls[0]!;
     expect(String(url)).toContain("generativelanguage.googleapis.com");
   });

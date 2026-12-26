@@ -22,7 +22,7 @@ Style calibration example:
   3. "I'll skip the cheesy pickup line 😄 you seem genuinely fun — drop your #1 coffee spot and I'll judge gently."`;
 
 const IMPROVE_FORMAT_INSTRUCTION =
-  'Return 2-3 distinct, ready-to-send opener variants in valid JSON format with a "variants" array of strings: {"variants": ["...", "..."]}.';
+  'Return 2-3 distinct, ready-to-send opener variants (each calibrated at score 7-10) in valid JSON format with a "variants" array of objects: {"variants": [{"text": "...", "score": 9, "feedback": "Short 1-sentence note on why this angle works"}, ...]}.';
 
 /**
  * Builds the system prompt for rewriting and improving a dating app opener.

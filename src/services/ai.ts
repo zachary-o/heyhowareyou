@@ -189,7 +189,15 @@ const IMPROVE_RESPONSE_SCHEMA = {
   properties: {
     variants: {
       type: "ARRAY",
-      items: { type: "STRING" },
+      items: {
+        type: "OBJECT",
+        properties: {
+          text: { type: "STRING" },
+          score: { type: "INTEGER" },
+          feedback: { type: "STRING" },
+        },
+        required: ["text", "score", "feedback"],
+      },
     },
   },
   required: ["variants"],
@@ -401,12 +409,26 @@ function buildMockRateResult(params: RateOpenerParams): ParsedRateResult {
 function buildMockImproveResult(params: ImproveOpenerParams): ImproveResponse {
   const shotCount = params.screenshots?.length ?? 0;
   const appLabel = params.app ?? "General";
+  const items = [
+    {
+      text: `[${appLabel}${shotCount > 0 ? ` + ${shotCount} photo(s)` : ""}] Bold take — are you always this adventurous, or just on weekends?`,
+      score: 8,
+      feedback: "Playful challenge that makes it effortless for them to reply.",
+    },
+    {
+      text: "Okay, serious question: what's the backstory behind that second photo?",
+      score: 8,
+      feedback: "Direct curiosity anchored in a specific profile detail.",
+    },
+    {
+      text: "Quick tie-breaker before I judge: coffee snob or chaos-order iced latte person?",
+      score: 9,
+      feedback: "Low-pressure A/B tease with instant banter potential.",
+    },
+  ];
   return {
-    variants: [
-      `[${appLabel}${shotCount > 0 ? ` + ${shotCount} photo(s)` : ""}] Bold take — are you always this adventurous, or just on weekends?`,
-      "Okay, serious question: what's the backstory behind that second photo?",
-      "Quick tie-breaker before I judge: coffee snob or chaos-order iced latte person?",
-    ],
+    variants: items.map((item) => item.text),
+    items,
   };
 }
 

@@ -1,11 +1,8 @@
 import { AnalyticsPageview } from "@/components/AnalyticsPageview"
-import { AppSidebar } from "@/components/AppSidebar"
-import Blobs from "@/components/Blobs"
-import { MobileHeader } from "@/components/MobileHeader"
+import { AppFooter } from "@/components/AppFooter"
+import { AppHeader } from "@/components/AppHeader"
 import { TopLoadingBar } from "@/components/TopLoadingBar"
-import { SidebarProvider } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
-import { TooltipProvider } from "@/components/ui/tooltip"
 import { INITIAL_CREDITS } from "@/consts"
 import { ensureUserExists } from "@/lib/api-helpers"
 import {
@@ -18,14 +15,26 @@ import { supabaseServer } from "@/lib/supabase-server"
 import { cn } from "@/lib/utils"
 import { ClerkProvider } from "@clerk/nextjs"
 import { auth, currentUser } from "@clerk/nextjs/server"
-import type { Metadata } from "next"
-import { Geist } from "next/font/google"
-import { cookies } from "next/headers"
+import type { Metadata, Viewport } from "next"
+import { DM_Sans, Fraunces } from "next/font/google"
 import { Suspense } from "react"
 import "./globals.css"
 
-const geist = Geist({ subsets: ["latin"], variable: "--font-sans" })
+const dmSans = DM_Sans({
+  subsets: ["latin"],
+  variable: "--font-dm-sans",
+  display: "swap",
+})
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  variable: "--font-fraunces",
+  display: "swap",
+})
 const siteUrl = getSiteUrl()
+
+export const viewport: Viewport = {
+  themeColor: "#FCF5EC",
+}
 
 export const metadata: Metadata = {
   title: {
@@ -58,7 +67,7 @@ export default async function RootLayout({
   children: React.ReactNode
 }) {
   const { userId } = await auth()
-  const [user, userCreditsRow, cookieStore] = await Promise.all([
+  const [user, userCreditsRow] = await Promise.all([
     userId ? currentUser() : Promise.resolve(null),
     userId
       ? supabaseServer
@@ -67,7 +76,6 @@ export default async function RootLayout({
           .eq("id", userId)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
-    cookies(),
   ])
 
   let initialCredits: number | null = null
@@ -93,34 +101,41 @@ export default async function RootLayout({
       initialCredits = 0
     }
   }
-  const defaultOpen = cookieStore.get("sidebar_state")?.value === "true"
 
   return (
-    <ClerkProvider>
-      <html lang="en" className={cn("font-sans", geist.variable)}>
-        <body style={{ backgroundColor: "var(--bg-canvas)" }}>
+    <ClerkProvider
+      appearance={{
+        variables: {
+          colorPrimary: "#E5481E",
+          colorBackground: "#FFFDF9",
+          colorText: "#2A1714",
+          colorTextSecondary: "#5C463E",
+          colorInputBackground: "#FCF5EC",
+          colorInputText: "#2A1714",
+          borderRadius: "0.75rem",
+        },
+      }}
+    >
+      <html
+        lang="en"
+        className={cn("font-sans", dmSans.variable, fraunces.variable)}
+      >
+        <body className="min-h-screen flex flex-col bg-bg-canvas text-text-primary">
           <Suspense fallback={null}>
             <TopLoadingBar />
             <AnalyticsPageview />
           </Suspense>
-          <Blobs />
-          <TooltipProvider delayDuration={150}>
-            <SidebarProvider
-              defaultOpen={defaultOpen}
-              style={{ "--sidebar-width-icon": "3.5rem" } as React.CSSProperties}
-            >
-              <AppSidebar userId={userId} firstName={user?.firstName ?? null} />
-              <main className="relative min-h-screen w-full flex-1 overflow-x-clip flex flex-col">
-                <MobileHeader
-                  userId={userId}
-                  initialCredits={initialCredits}
-                />
-                <div className="relative z-10 flex-1 w-full flex flex-col items-center justify-center px-4 py-8 sm:py-12">
-                  {children}
-                </div>
-              </main>
-            </SidebarProvider>
-          </TooltipProvider>
+          <AppHeader
+            userId={userId}
+            firstName={user?.firstName ?? null}
+            initialCredits={initialCredits}
+          />
+          <main className="relative w-full flex-1 overflow-x-clip flex flex-col">
+            <div className="relative flex-1 w-full max-w-2xl mx-auto flex flex-col px-4 pt-8 sm:pt-10 pb-16">
+              {children}
+            </div>
+          </main>
+          <AppFooter />
           <Toaster />
         </body>
       </html>

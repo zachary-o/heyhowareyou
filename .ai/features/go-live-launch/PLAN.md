@@ -1,6 +1,6 @@
 # Go-Live Launch Plan: Brand, SEO, Analytics & Production (`Check My Opener`)
 
-> **Статус:** **LIVE IN PRODUCTION!** 🚀 Фази 1–4 повністю завершені (`https://checkmyopener.com`). Далі за бажанням: Фаза 5 (Редизайн UI) та Фаза 6 (Пост-лонч маркетинг).  
+> **Статус:** **LIVE IN PRODUCTION!** 🚀 Фази 1–5 завершені (`https://checkmyopener.com`, редизайн Фази 5 готовий до деплою). На черзі — Фаза 6 (Пост-лонч SEO-ріст і маркетинг).  
 > **Порядок виконання:** суворо по фазах, один крок за раз.
 
 ---
@@ -91,10 +91,12 @@
 
 ---
 
-## Фаза 5. Редизайн UI (після виходу в прод)
+## Фаза 5. Редизайн UI (після виходу в прод) ✅
 
-- [ ] Зафіксувати візуальну айдентику (не-шаблонний стиль, власна палітра в `src/app/globals.css`, уніфікація кнопок через `src/components/ui/button.tsx`).
-- [ ] Викочувати редизайн ітеративно на вже працюючий прод, спираючись на реальні дані з аналітики.
+- [x] Зафіксувати візуальну айдентику **«Espresso & Apricot»** (`Fraunces` + `DM Sans`, семантичні токени в `src/app/globals.css`, векторний `FlameIcon`, однорідна 10-дільна шкала `ScoreRuler`, кнопки Варіанту B у `src/components/ui/button.tsx`).
+- [x] Перебудувати каркас на журнальний `AppHeader` + `AppFooter` та єдиний лівосторонній `PageHeader` у колонці `max-w-2xl` (видалено `AppSidebar`, `MobileHeader`, `Blobs`).
+- [x] Оновити всі продуктові, контентні та SEO-екрани (`/`, чекери додатків, `/pricing` 3-колонковий каталог, `/saved`, `/explore`, `/blog`, `/tips`, `/privacy`, `/terms-and-conditions`), світлі теми `Clerk`, `Paddle Overlay`, `Sonner` та бренд-ассети (`opengraph-image.tsx`, `apple-icon.tsx`, `manifest.ts`).
+- [x] Додати збереження будь-якого AI-рерайту з `Improve` прямо в `My Openers` (із каліброваною оцінкою `7–10` та HMAC `ratingToken`) і синхронізацію клієнтського балансу Flames через `useAuth().getToken()` + `useSyncExternalStore` без гонитви `401`.
 
 ---
 

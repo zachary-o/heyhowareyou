@@ -30,10 +30,15 @@ export default function CopyToClipboard({ text }: { text: string }) {
       type="button"
       onClick={() => void handleCopy()}
       aria-label={copied ? "Copied to clipboard" : "Copy opener"}
-      className="text-xs text-white/30 hover:text-white/60 transition-colors px-2 py-1 rounded-lg hover:bg-white/5 cursor-pointer"
+      className="inline-flex items-center gap-1 text-xs text-text-muted hover:text-text-primary transition-colors px-2 py-1 rounded-lg hover:bg-bg-subtle cursor-pointer"
     >
       {copied ? (
-        <Check size={14} className="text-green-400" />
+        <>
+          <Check size={14} className="text-score-strong" />
+          <span className="text-[11px] font-semibold text-score-strong-text">
+            Copied
+          </span>
+        </>
       ) : (
         <Copy size={14} />
       )}

@@ -158,8 +158,8 @@ export function TopLoadingBar() {
         className="h-full origin-left transition-transform duration-200 ease-out"
         style={{
           transform: `scaleX(${progress / 100})`,
-          background: "var(--accent-gradient)",
-          boxShadow: "0 0 8px rgba(236, 72, 153, 0.55)",
+          backgroundColor: "var(--accent-flame)",
+          boxShadow: "0 0 8px rgba(229, 72, 30, 0.45)",
         }}
       />
     </div>

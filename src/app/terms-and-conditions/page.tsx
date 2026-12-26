@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { FLAME_PACKS, MIN_PUBLIC_SCORE } from "@/consts"
 import {
   SITE_CONTACT_EMAIL,
@@ -24,22 +25,19 @@ export default function TermsPage() {
   const siteHost = getSiteHost()
 
   return (
-    <div className="relative z-10 w-full max-w-2xl p-4">
-      <h1
-        className="text-3xl font-bold text-white mb-2"
-        style={{ fontFamily: "var(--font-serif)", letterSpacing: "-0.03em" }}
-      >
-        Terms &amp; Conditions
-      </h1>
-      <p className="text-white/30 text-sm mb-10">Last updated: December 2026</p>
+    <div className="w-full">
+      <PageHeader
+        title="Terms & Conditions"
+        subtitle="Last updated: December 2026"
+      />
 
-      <div className="flex flex-col gap-8 text-white/60 text-sm leading-relaxed">
+      <div className="flex flex-col gap-8 text-text-secondary text-sm leading-relaxed">
         <section>
-          <h2 className="text-white/80 font-semibold mb-2">
+          <h2 className="text-text-primary font-semibold mb-2">
             1. About the Service
           </h2>
           <p>
-            {SITE_NAME} (<strong className="text-white/60">{siteHost}</strong>)
+            {SITE_NAME} (<strong className="text-text-primary">{siteHost}</strong>)
             is an AI-powered tool that rates and improves dating app opening
             messages. The service provides feedback and scores based on AI
             analysis. Results are for entertainment and informational purposes
@@ -48,7 +46,7 @@ export default function TermsPage() {
         </section>
 
         <section>
-          <h2 className="text-white/80 font-semibold mb-2">
+          <h2 className="text-text-primary font-semibold mb-2">
             2. Use of the Service
           </h2>
           <p>
@@ -63,7 +61,7 @@ export default function TermsPage() {
         </section>
 
         <section id="refunds" className="scroll-mt-20">
-          <h2 className="text-white/80 font-semibold mb-2">
+          <h2 className="text-text-primary font-semibold mb-2">
             3. Payments &amp; Refund Policy
           </h2>
           <p className="mb-3">
@@ -72,7 +70,7 @@ export default function TermsPage() {
             (credits) are available as one-time packs (
             {FLAME_PACKS.map((p) => `${p.label} for ${p.price}`).join(", ")}{" "}
             USD). All purchases are processed securely by{" "}
-            <strong className="text-white/70">Paddle</strong> as our Merchant of
+            <strong className="text-text-primary">Paddle</strong> as our Merchant of
             Record.
           </p>
           <p>
@@ -81,13 +79,13 @@ export default function TermsPage() {
             associated Top Openers access or credited Flames from that
             transaction are revoked or adjusted accordingly. To request a
             refund, contact us at{" "}
-            <strong className="text-white/70">{SITE_CONTACT_EMAIL}</strong> or
+            <strong className="text-text-primary">{SITE_CONTACT_EMAIL}</strong> or
             use the link in your Paddle order receipt.
           </p>
         </section>
 
         <section>
-          <h2 className="text-white/80 font-semibold mb-2">4. User Content</h2>
+          <h2 className="text-text-primary font-semibold mb-2">4. User Content</h2>
           <p>
             You retain ownership of any opening messages you submit to the
             service. When you choose to make an eligible opener (rated{" "}
@@ -101,7 +99,7 @@ export default function TermsPage() {
         </section>
 
         <section>
-          <h2 className="text-white/80 font-semibold mb-2">
+          <h2 className="text-text-primary font-semibold mb-2">
             5. Intellectual Property
           </h2>
           <p>
@@ -123,13 +121,13 @@ export default function TermsPage() {
           <p className="mt-3">
             If you believe any content on the platform infringes your
             intellectual property rights, please contact us at{" "}
-            <strong className="text-white/60">{SITE_CONTACT_EMAIL}</strong> and
+            <strong className="text-text-primary">{SITE_CONTACT_EMAIL}</strong> and
             we will promptly investigate.
           </p>
         </section>
 
         <section>
-          <h2 className="text-white/80 font-semibold mb-2">6. Privacy</h2>
+          <h2 className="text-text-primary font-semibold mb-2">6. Privacy</h2>
           <p>
             We collect your email address and name via authentication powered by
             Clerk. We store your saved openers and credit/premium status in our
@@ -138,7 +136,7 @@ export default function TermsPage() {
             more information see our{" "}
             <Link
               href="/privacy"
-              className="text-pink-400/60 hover:text-pink-400 transition-colors"
+              className="text-accent-flame underline underline-offset-2 hover:text-accent-flame-hover transition-colors"
             >
               Privacy Policy
             </Link>
@@ -147,7 +145,7 @@ export default function TermsPage() {
         </section>
 
         <section>
-          <h2 className="text-white/80 font-semibold mb-2">7. AI Disclaimer</h2>
+          <h2 className="text-text-primary font-semibold mb-2">7. AI Disclaimer</h2>
           <p>
             Ratings and feedback are generated by AI and are not guaranteed to
             be accurate or effective. Results may vary. We are not responsible
@@ -156,7 +154,7 @@ export default function TermsPage() {
         </section>
 
         <section>
-          <h2 className="text-white/80 font-semibold mb-2">
+          <h2 className="text-text-primary font-semibold mb-2">
             8. Limitation of Liability
           </h2>
           <p>
@@ -168,7 +166,7 @@ export default function TermsPage() {
         </section>
 
         <section>
-          <h2 className="text-white/80 font-semibold mb-2">
+          <h2 className="text-text-primary font-semibold mb-2">
             9. Changes to Terms
           </h2>
           <p>
@@ -179,11 +177,11 @@ export default function TermsPage() {
         </section>
 
         <section>
-          <h2 className="text-white/80 font-semibold mb-2">10. Contact</h2>
+          <h2 className="text-text-primary font-semibold mb-2">10. Contact</h2>
           <p>
             For any questions regarding these terms or to request a refund,
             contact us at{" "}
-            <strong className="text-white/60">{SITE_CONTACT_EMAIL}</strong>.
+            <strong className="text-text-primary">{SITE_CONTACT_EMAIL}</strong>.
           </p>
         </section>
       </div>

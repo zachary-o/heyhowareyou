@@ -1,36 +1,46 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Check My Opener (`checkmyopener.com`)
 
-## Getting Started
+AI-powered dating app opener checker and improver for **Tinder**, **Hinge**, **Bumble**, and **OkCupid** — live at [https://checkmyopener.com](https://checkmyopener.com).
 
-First, run the development server:
+Paste a draft first message (with optional profile screenshots in **Full Context** mode) for an instant **1–10** calibrated score, honest feedback, and 2–3 sharper rewrites that can be copied or saved directly to **My Openers**.
+
+---
+
+## Tech Stack
+
+- **Framework:** Next.js `16.2` (App Router, React `19`, TypeScript `strict`)
+- **Design System:** Tailwind CSS v4 + `shadcn/ui` — **«Espresso & Apricot»** (`Fraunces` + `DM Sans` via `next/font/google`, semantic tokens in `src/app/globals.css`)
+- **Auth:** Clerk (`@clerk/nextjs` v7, Svix `user.created` webhook granting `5` starter Flames)
+- **Database:** Supabase Postgres (RLS + atomic credit & earn-back bookmark RPCs in `supabase/migrations/`)
+- **AI Providers:** Groq (free `Basic` rating) + OpenRouter / Google Gemini multimodal (paid `Full Context` & `Improve` rewrites)
+- **Payments:** Paddle Billing v2 Live Overlay (`src/lib/paddle-client.ts` + HMAC-verified webhook & refund adjustments)
+- **Rate Limiting & Analytics:** Upstash Redis sliding-window rate limiter, Cloudflare Web Analytics, cookieless PostHog funnel events
+- **Deployment:** Cloudflare Workers via `@opennextjs/cloudflare` (`wrangler.toml`)
+
+---
+
+## Scripts
 
 ```bash
+# Local development (user-managed)
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+
+# Verification & tests
+npx tsc --noEmit
+npm run lint
+npm test
+
+# Cloudflare Workers preview & deploy (user-managed)
+npm run preview
+npm run deploy
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+---
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Project Documentation
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [`AGENTS.md`](./AGENTS.md) — workspace command & workflow rules
+- [`.ai/ArchitectureMap.md`](./.ai/ArchitectureMap.md) — full directory map, data model, API routes, and environment variables
+- [`.ai/DesignSystem.md`](./.ai/DesignSystem.md) — Design System v2 («Espresso & Apricot») tokens, typography, and component standards
+- [`.ai/features/go-live-launch/PLAN.md`](./.ai/features/go-live-launch/PLAN.md) — Go-Live & Phase 5 UI Redesign roadmap
+- [`.ai/features/seo-growth/PLAN.md`](./.ai/features/seo-growth/PLAN.md) — SEO app pages, `/blog` cadence, and growth plan

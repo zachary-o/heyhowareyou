@@ -447,16 +447,32 @@ describe("extractJsonString & parseRateResult", () => {
 });
 
 describe("parseImproveResult", () => {
-  it("parses variants inside markdown fences, trims items, and caps at 3 variants", () => {
+  it("parses structured variant objects, clamps scores into 7..10, and caps at 3 variants", () => {
     const fenced = [
       "Here are improved options:",
       "```json",
       JSON.stringify({
         variants: [
-          "  Variant one  ",
-          " Variant two ",
-          "Variant three",
-          "Variant four",
+          {
+            text: "  Variant one  ",
+            score: 9,
+            feedback: "  Playful win-win bet.  ",
+          },
+          {
+            text: " Variant two ",
+            score: 5,
+            feedback: "Clamped up to 7 minimum.",
+          },
+          {
+            text: "Variant three",
+            score: 12,
+            feedback: "   ",
+          },
+          {
+            text: "Variant four",
+            score: 8,
+            feedback: "Ignored 4th item",
+          },
         ],
       }),
       "```",
@@ -464,12 +480,56 @@ describe("parseImproveResult", () => {
 
     expect(parseImproveResult(fenced)).toEqual({
       variants: ["Variant one", "Variant two", "Variant three"],
+      items: [
+        {
+          text: "Variant one",
+          score: 9,
+          feedback: "Playful win-win bet.",
+        },
+        {
+          text: "Variant two",
+          score: 7,
+          feedback: "Clamped up to 7 minimum.",
+        },
+        {
+          text: "Variant three",
+          score: 10,
+          feedback: "AI-improved opener tailored from your draft.",
+        },
+      ],
+    });
+  });
+
+  it("supports plain string array fallback inside markdown fences", () => {
+    const fenced = [
+      "```json",
+      JSON.stringify({
+        variants: ["  Variant one  ", " Variant two "],
+      }),
+      "```",
+    ].join("\n");
+
+    expect(parseImproveResult(fenced)).toEqual({
+      variants: ["Variant one", "Variant two"],
+      items: [
+        {
+          text: "Variant one",
+          score: 8,
+          feedback: "AI-improved opener tailored from your draft.",
+        },
+        {
+          text: "Variant two",
+          score: 8,
+          feedback: "AI-improved opener tailored from your draft.",
+        },
+      ],
     });
   });
 
   it("throws on empty array, non-array variants, or unparseable input", () => {
     expect(() => parseImproveResult('{"variants": []}')).toThrow();
     expect(() => parseImproveResult('{"variants": ["   ", ""]}')).toThrow();
+    expect(() => parseImproveResult('{"variants": [{"text": "   "}]}')).toThrow();
     expect(() => parseImproveResult('{"variants": "not-an-array"}')).toThrow();
     expect(() => parseImproveResult("{}")).toThrow();
     expect(() => parseImproveResult("invalid json")).toThrow();

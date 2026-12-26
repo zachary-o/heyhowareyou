@@ -1,16 +1,23 @@
-import { NextRequest, NextResponse } from "next/server";
-import { IMPROVE_COST } from "@/consts";
+import { IMPROVE_COST, MIN_PUBLIC_SCORE } from "@/consts";
 import {
   deductUserCredits,
+  getRatingSigningSecret,
   jsonError,
   parseAndValidate,
   rateLimitResponse,
   refundUserCredits,
   requireAuth,
 } from "@/lib/api-helpers";
+import { signRatingToken } from "@/lib/crypto";
 import { checkRateLimit } from "@/lib/ratelimit";
 import { validateImproveRequest } from "@/lib/validation";
 import { improveOpenerWithAI } from "@/services/ai";
+import type { ImprovedVariantItem } from "@/types";
+import { NextRequest, NextResponse } from "next/server";
+
+const FALLBACK_IMPROVED_SCORE = 8;
+const FALLBACK_IMPROVED_FEEDBACK =
+  "AI-improved opener tailored from your draft.";
 
 export async function POST(req: NextRequest) {
   const authResult = await requireAuth("Sign in to use this feature.");
@@ -19,6 +26,11 @@ export async function POST(req: NextRequest) {
 
   const parsed = await parseAndValidate(req, validateImproveRequest);
   if (!parsed.ok) return parsed.response;
+
+  const signingSecret = getRatingSigningSecret();
+  if (!signingSecret) {
+    return jsonError("Rating signing secret is not configured.", 500);
+  }
 
   const rateLimit = await checkRateLimit({
     identifier: userId,
@@ -41,7 +53,45 @@ export async function POST(req: NextRequest) {
       screenshots,
     });
 
-    return NextResponse.json({ variants: result.variants });
+    const rawItems: ImprovedVariantItem[] =
+      Array.isArray(result.items) && result.items.length > 0
+        ? result.items
+        : result.variants.map((text) => ({
+            text,
+            score: FALLBACK_IMPROVED_SCORE,
+            feedback: FALLBACK_IMPROVED_FEEDBACK,
+          }));
+
+    const items: ImprovedVariantItem[] = await Promise.all(
+      rawItems.map(async (item) => {
+        const normalizedScore = Math.max(
+          MIN_PUBLIC_SCORE,
+          Math.min(10, Math.round(item.score))
+        );
+        const normalizedFeedback =
+          item.feedback.trim() || FALLBACK_IMPROVED_FEEDBACK;
+        const ratingToken = await signRatingToken(
+          {
+            opener: item.text,
+            score: normalizedScore,
+            feedback: normalizedFeedback,
+          },
+          signingSecret
+        );
+
+        return {
+          text: item.text,
+          score: normalizedScore,
+          feedback: normalizedFeedback,
+          ratingToken,
+        };
+      })
+    );
+
+    return NextResponse.json({
+      variants: items.map((item) => item.text),
+      items,
+    });
   } catch (error: unknown) {
     console.error(
       "[POST /api/improve] AI error:",

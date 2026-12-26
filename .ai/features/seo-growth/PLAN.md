@@ -48,7 +48,7 @@
   - Додати генератор `Article` + `BreadcrumbList` JSON-LD у `src/lib/seo.ts`.
 - [x] **2.2. Сторінки `/blog` і `/blog/[slug]` + навігація:**
   - Створити `src/app/blog/page.tsx` (список статей із часом читання, тегом додатку та коротким описом) і `src/app/blog/[slug]/page.tsx` (`generateStaticParams`, `generateMetadata` через `buildPublicPageMetadata`, хлібні крихти, нативний вбудований CTA-блок посеред і в кінці статті: *"Check your own opener before you hit send →"*).
-  - Додати пункт `Blog` (`BookOpen` із `lucide-react`) у `src/components/AppSidebar.tsx` та посилання в `HomeSeoSection.tsx` / `AppSeoSection.tsx`.
+  - Додати пункт `Blog` у глобальну навігацію (`src/components/AppHeader.tsx` та `src/components/AppFooter.tsx` після редизайну Фази 5; початково `AppSidebar.tsx`).
   - Автоматично підключити `/blog` та всі `/blog/${slug}` у `src/app/sitemap.ts` і дозволити `/blog` у `src/app/robots.ts`.
 - [ ] **2.3. Публікація практичних статей — каденція 1 стаття на тиждень (живий людський тон, без AI-кліше):**
   - [x] **Тиждень 1 (`2026-12-25`):** `/blog/bumble-first-message-examples` — *Bumble First Message Examples That Actually Get Replies (Under the 72-Hour Rule)* (лінкує на `/bumble-opener-checker`; актуальні правила 72h + 1 opening message для обох).
