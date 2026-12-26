@@ -1,6 +1,10 @@
 "use client";
 
-import { trackEvent } from "@/lib/analytics";
+import {
+  setAnalyticsDistinctId,
+  startPageEngagementListeners,
+  trackPageview,
+} from "@/lib/analytics";
 import { useUser } from "@clerk/nextjs";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -14,13 +18,23 @@ export function AnalyticsPageview() {
   const searchString = searchParams?.toString() ?? "";
 
   useEffect(() => {
+    return startPageEngagementListeners();
+  }, []);
+
+  useEffect(() => {
+    if (isLoaded) {
+      setAnalyticsDistinctId(user?.id);
+    }
+  }, [isLoaded, user?.id]);
+
+  useEffect(() => {
     if (!isLoaded || !pathname) return;
 
     const key = searchString ? `${pathname}?${searchString}` : pathname;
     if (lastTrackedRef.current === key) return;
     lastTrackedRef.current = key;
 
-    trackEvent("$pageview", undefined, user?.id);
+    trackPageview(user?.id);
   }, [isLoaded, pathname, searchString, user?.id]);
 
   return null;
