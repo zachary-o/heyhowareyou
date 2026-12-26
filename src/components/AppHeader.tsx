@@ -22,6 +22,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import BuyFlamesModal from "./BuyFlamesModal";
+import { BrandLogo } from "./BrandLogo";
 import { FlameIcon } from "./FlameIcon";
 
 const NAV_ITEMS = [
@@ -117,10 +118,11 @@ export function AppHeader({
           <div className="flex items-center gap-6 min-w-0">
             <Link
               href="/"
-              className="font-serif text-lg sm:text-xl font-bold tracking-tight text-text-primary truncate"
+              className="inline-flex items-center gap-2.5 font-serif text-lg sm:text-xl font-bold tracking-tight text-text-primary min-w-0"
               style={{ letterSpacing: "-0.03em" }}
             >
-              {SITE_NAME}
+              <BrandLogo size={28} />
+              <span className="truncate">{SITE_NAME}</span>
             </Link>
 
             <nav
@@ -207,9 +209,10 @@ export function AppHeader({
                     <Link
                       href="/"
                       onClick={() => setMenuOpen(false)}
-                      className="hover:opacity-80 transition-opacity"
+                      className="inline-flex items-center gap-2.5 hover:opacity-80 transition-opacity"
                     >
-                      {SITE_NAME}
+                      <BrandLogo size={26} />
+                      <span>{SITE_NAME}</span>
                     </Link>
                   </SheetTitle>
                   <SheetDescription className="text-xs text-text-muted mt-1">

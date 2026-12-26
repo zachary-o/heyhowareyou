@@ -73,10 +73,33 @@ function buildFaqMainEntity(items: readonly FaqItem[]) {
 
 export function buildHomeJsonLd() {
   const siteUrl = getSiteUrl();
+  const logoUrl = `${siteUrl}/icon-512.png`;
 
   return {
     "@context": "https://schema.org",
     "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": `${siteUrl}/#website`,
+        name: SITE_NAME,
+        url: siteUrl,
+        description: SITE_DESCRIPTION,
+        publisher: {
+          "@id": `${siteUrl}/#organization`,
+        },
+      },
+      {
+        "@type": "Organization",
+        "@id": `${siteUrl}/#organization`,
+        name: SITE_NAME,
+        url: siteUrl,
+        logo: {
+          "@type": "ImageObject",
+          url: logoUrl,
+          width: 512,
+          height: 512,
+        },
+      },
       {
         "@type": "WebApplication",
         name: SITE_NAME,
@@ -187,6 +210,12 @@ export function buildBlogPostJsonLd(post: BlogPost) {
         "@type": "Organization",
         name: SITE_NAME,
         url: siteUrl,
+        logo: {
+          "@type": "ImageObject",
+          url: `${siteUrl}/icon-512.png`,
+          width: 512,
+          height: 512,
+        },
       },
     },
     {

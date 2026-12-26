@@ -1,3 +1,9 @@
+import {
+  BRAND_CREAM_HEX,
+  BRAND_FLAME_HEX,
+  BRAND_INNER_FLAME_PATH,
+  BRAND_SPEECH_BUBBLE_PATH,
+} from "@/components/BrandLogo";
 import { ImageResponse } from "next/og";
 
 export const size = { width: 180, height: 180 };
@@ -13,18 +19,17 @@ export default function AppleIcon() {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: "#E5481E",
-          borderRadius: "40px",
+          backgroundColor: BRAND_FLAME_HEX,
         }}
       >
         <svg
-          width="104"
-          height="104"
-          viewBox="0 0 24 24"
-          fill="#FFFDF9"
+          width="180"
+          height="180"
+          viewBox="0 0 512 512"
           xmlns="http://www.w3.org/2000/svg"
         >
-          <path d="M12.92 1.85c.14-.38.65-.44.88-.11 2.74 3.92 6.7 7.12 6.7 12.14 0 4.65-3.7 8.27-8.5 8.27s-8.5-3.62-8.5-8.27c0-2.97 1.37-5.82 3.3-7.7.27-.26.72-.12.78.25.24 1.35.93 2.5 1.98 3.17.16.1.37-.02.35-.21-.24-2.67.92-5.4 3.01-7.54Z" />
+          <path fill={BRAND_CREAM_HEX} d={BRAND_SPEECH_BUBBLE_PATH} />
+          <path fill={BRAND_FLAME_HEX} d={BRAND_INNER_FLAME_PATH} />
         </svg>
       </div>
     ),

@@ -1,3 +1,4 @@
+import { BrandLogo } from "@/components/BrandLogo";
 import { APP_PAGES_LIST } from "@/lib/app-pages";
 import { SITE_NAME } from "@/lib/site";
 import Link from "next/link";
@@ -10,12 +11,14 @@ export function AppFooter() {
     <footer className="w-full border-t border-border-subtle bg-bg-canvas">
       <div className="mx-auto w-full max-w-6xl px-4 py-10 grid grid-cols-2 md:grid-cols-4 gap-8">
         <div className="col-span-2 md:col-span-1 space-y-2">
-          <p
-            className="font-serif text-lg font-bold text-text-primary"
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 font-serif text-lg font-bold text-text-primary hover:opacity-85 transition-opacity"
             style={{ letterSpacing: "-0.03em" }}
           >
-            {SITE_NAME}
-          </p>
+            <BrandLogo size={24} />
+            <span>{SITE_NAME}</span>
+          </Link>
           <p className="text-xs text-text-muted leading-relaxed max-w-xs">
             Because &ldquo;Hey, how are you&rdquo; isn&apos;t working — honest
             feedback before you hit send.

@@ -56,6 +56,7 @@
 ## 4. Стандарти Компонентів
 
 ### 4.1. Фірмові примітиви
+- **`BrandLogo` (`src/components/BrandLogo.tsx`):** фірмовий векторний знак бренду «Flame Speech Bubble» (кремовий бабл повідомлення `#FFFDF9` із вирізаним силуетом полум'я `#E5481E` на вогняному бейджі `rx="116"`). Використовується в `AppHeader`, `AppFooter`, `opengraph-image.tsx`, `apple-icon.tsx`, `src/app/icon.svg`, `src/app/favicon.ico` (`16–64px`, включно з `48×48` для Google Search) та `public/icon-192.png` / `public/icon-512.png`.
 - **`FlameIcon` (`src/components/FlameIcon.tsx`):** векторна SVG-іконка полум'я (`fill="currentColor"`), що замінює системний емодзі `🔥` в UI-інтерфейсі. На вогняних кнопках (`variant="flame"`) рендериться кремово-білою (`#FFFDF9`), на світлих бейджах — вогняною (`#E5481E`).
 - **`ScoreRuler` (`src/components/ScoreRuler.tsx`):** 10-дільна шкала-лінійка оцінки `1–10`. Усі активні поділки (`1..score`) фарбуються однорідно в колір свого рівня (`--score-weak`, `--score-average`, `--score-strong`). Підтримує `variant="full"` (головний екран результату) та `variant="compact"` (картки у `/saved` і `/explore`).
 - **`Button` (`src/components/ui/button.tsx` — Варіант B):**

@@ -53,8 +53,9 @@ src/
 │   ├── privacy/page.tsx          # Privacy Policy
 │   ├── terms-and-conditions/     # Terms & Conditions (+ #refunds під Paddle Live)
 │   ├── robots.ts / sitemap.ts    # SEO конфіг (robots.ts автоматично блокує *.workers.dev / localhost)
-│   ├── opengraph-image.tsx       # Брендована OG-картка (1200x630 PNG)
-│   ├── apple-icon.tsx / manifest.ts # iOS touch icon (180x180) та Web App Manifest
+│   ├── opengraph-image.tsx       # Брендована OG-картка (1200x630 PNG) із BrandLogo та лінійками 2/10 → 9/10
+│   ├── icon.svg / favicon.ico    # Векторний favicon та мультирозмірний ICO (16–64px, включно з 48x48 для Google Search)
+│   ├── apple-icon.tsx / manifest.ts # iOS touch icon (180x180) та Web App Manifest (+ public/icon-192.png, icon-512.png)
 │   └── api/
 │       ├── __tests__/            # Інтеграційні тести API маршрутів (Vitest)
 │       ├── rate/route.ts         # POST: оцінка + rate limit + підписаний ratingToken
@@ -87,7 +88,7 @@ src/
 │   ├── ratelimit.ts              # Upstash Redis rate limiter + IP extraction
 │   ├── app-pages.ts              # Типізовані SEO-конфіги сторінок додатків (Hinge, Tinder, Bumble)
 │   ├── blog.ts                   # Статичний контент і хелпери SEO-блогу (каденція 1 стаття/тиждень)
-│   ├── seo.ts                    # HOME_FAQ_ITEMS, JSON-LD білдери (Home, AppPage, BlogPost)
+│   ├── seo.ts                    # HOME_FAQ_ITEMS, JSON-LD білдери (Home: WebSite+Organization+WebApplication+FAQPage, AppPage, BlogPost)
 │   ├── site.ts                   # Єдине джерело бренду (Check My Opener), email, canonical helper, isNonIndexableHost
 │   ├── supabase.ts               # Публічний клієнт Supabase
 │   ├── supabase-server.ts        # Серверний клієнт Supabase (Service Role)
@@ -96,8 +97,9 @@ src/
 ├── components/
 │   ├── ui/                       # shadcn-примітиви
 │   ├── AnalyticsPageview.tsx     # Клієнтський трекінг $pageview у PostHog
-│   ├── AppHeader.tsx             # Sticky журнальна шапка: логотип (веде на /), навігація (Top Openers, My Openers, Pricing, Blog), клікабельний баланс Flames, Clerk вхід/вихід, Sheet-меню (mobile)
-│   ├── AppFooter.tsx             # Редакційний підвал: чекери додатків, Blog/Tips/Pricing, Legal (Terms, Refund, Privacy)
+│   ├── AppHeader.tsx             # Sticky журнальна шапка: BrandLogo + назва (веде на /), навігація (Top Openers, My Openers, Pricing, Blog), клікабельний баланс Flames, Clerk вхід/вихід, Sheet-меню (mobile)
+│   ├── AppFooter.tsx             # Редакційний підвал: BrandLogo, чекери додатків, Blog/Tips/Pricing, Legal (Terms, Refund, Privacy)
+│   ├── BrandLogo.tsx             # Фірмовий векторний знак «Flame Speech Bubble» (#E5481E + #FFFDF9)
 │   ├── PageHeader.tsx            # Єдиний лівосторонній заголовок сторінок (h1 + subtitle) для стабільної сітки max-w-2xl
 │   ├── FlameIcon.tsx             # Векторна іконка полум'я (currentColor) замість емодзі 🔥
 │   ├── ScoreRuler.tsx            # 10-дільна шкала-лінійка оцінки (full / compact), однорідний колір рівня

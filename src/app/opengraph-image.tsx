@@ -1,3 +1,9 @@
+import {
+  BRAND_CREAM_HEX,
+  BRAND_FLAME_HEX,
+  BRAND_INNER_FLAME_PATH,
+  BRAND_SPEECH_BUBBLE_PATH,
+} from "@/components/BrandLogo";
 import { ImageResponse } from "next/og";
 import { SITE_HOME_TITLE, SITE_NAME, SITE_TAGLINE } from "@/lib/site";
 
@@ -79,7 +85,9 @@ export default function OGImage() {
         <div
           style={{
             display: "flex",
-            fontSize: "84px",
+            alignItems: "center",
+            justifyContent: "center",
+            fontSize: "82px",
             fontWeight: 700,
             letterSpacing: "-3px",
             lineHeight: 1.05,
@@ -87,6 +95,17 @@ export default function OGImage() {
             fontFamily: "Georgia, serif",
           }}
         >
+          <svg
+            width="74"
+            height="74"
+            viewBox="0 0 512 512"
+            xmlns="http://www.w3.org/2000/svg"
+            style={{ marginRight: "22px" }}
+          >
+            <rect width="512" height="512" rx="116" fill={BRAND_FLAME_HEX} />
+            <path fill={BRAND_CREAM_HEX} d={BRAND_SPEECH_BUBBLE_PATH} />
+            <path fill={BRAND_FLAME_HEX} d={BRAND_INNER_FLAME_PATH} />
+          </svg>
           {SITE_NAME}
         </div>
 

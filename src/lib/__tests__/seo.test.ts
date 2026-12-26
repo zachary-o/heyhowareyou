@@ -22,14 +22,33 @@ describe("buildHomeJsonLd", () => {
     }
   });
 
-  it("produces WebApplication and FAQPage graph entries using configured site URL and packs", () => {
+  it("produces WebSite, Organization, WebApplication, and FAQPage graph entries using configured site URL and packs", () => {
     process.env.NEXT_PUBLIC_APP_URL = "https://checkmyopener.com";
 
     const jsonLd = buildHomeJsonLd();
     expect(jsonLd["@context"]).toBe("https://schema.org");
-    expect(jsonLd["@graph"]).toHaveLength(2);
+    expect(jsonLd["@graph"]).toHaveLength(4);
 
-    const [webApp, faqPage] = jsonLd["@graph"];
+    const [webSite, organization, webApp, faqPage] = jsonLd["@graph"];
+    expect(webSite).toMatchObject({
+      "@type": "WebSite",
+      "@id": "https://checkmyopener.com/#website",
+      name: SITE_NAME,
+      url: "https://checkmyopener.com",
+      publisher: { "@id": "https://checkmyopener.com/#organization" },
+    });
+    expect(organization).toMatchObject({
+      "@type": "Organization",
+      "@id": "https://checkmyopener.com/#organization",
+      name: SITE_NAME,
+      url: "https://checkmyopener.com",
+      logo: {
+        "@type": "ImageObject",
+        url: "https://checkmyopener.com/icon-512.png",
+        width: 512,
+        height: 512,
+      },
+    });
     expect(webApp["@type"]).toBe("WebApplication");
     expect(webApp.name).toBe(SITE_NAME);
     expect(webApp.url).toBe("https://checkmyopener.com");
