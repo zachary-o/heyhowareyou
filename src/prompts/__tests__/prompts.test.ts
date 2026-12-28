@@ -71,6 +71,21 @@ describe("@/prompts/rate", () => {
       expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain("stop looking at me like that");
       expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain("complicated each other's lives");
     });
+
+    it("strictly forbids leaking rewritten openers or ready-to-send sample lines in feedback", () => {
+      expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain("Feedback boundary");
+      expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain(
+        "NEVER write a rewritten opener"
+      );
+      expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain("strictly NO rewritten opener");
+      expect(DEFAULT_RATE_SYSTEM_PROMPT).not.toContain("and how to improve it");
+      expect(DEFAULT_RATE_SYSTEM_PROMPT).not.toContain("1-3 sentence");
+
+      const withScreenshots = buildRateSystemPrompt({ hasScreenshots: true });
+      expect(withScreenshots).toContain(
+        "never draft a sample opener line for them"
+      );
+    });
   });
 
   describe("buildRateSystemPrompt", () => {

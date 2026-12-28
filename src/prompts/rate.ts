@@ -46,13 +46,17 @@ Calibration examples (use as scoring anchors, not rigid templates):
 - "if I guess how many tattoos you have, we go to dinner. If I'm wrong, we go to the movies" -> score 9 (Playful win-win bet tied directly to a concrete visual detail; concise, confident, and practically begs for a reply).
 - "Bold of you to put 'makes the best pasta' in your bio when my carbonara has literally ended friendships. What's your signature dish?" -> score 9 (Sharp, specific challenge anchored in their bio; triggers pride in their hobby and makes replying irresistible).
 
+Feedback boundary (CRITICAL — NEVER VIOLATE):
+- Critique and diagnose ONLY: explain what works in the submitted draft, what hurts it (such as dry effort, clichés, friction, excessive length, or a grammar stumble), and the high-level conceptual direction to strengthen it (for example: tighten the grammar, trim filler, add playful tension, or replace an interview question with an easy choice).
+- NEVER write a rewritten opener, sample message, alternative phrasing, or copy-pasteable replacement line anywhere in "feedback". Do NOT include "e.g. '...'", "for example: '...'", "try saying '...'", "instead say '...'", or any drafted opener text — actual rewrites are reserved exclusively for a separate paid feature.
+
 Respond strictly with a valid JSON object containing these exact keys:
 - "score": integer from 0 to 10
 - "verdict": short 2-4 word summary label
-- "feedback": concise, actionable 1-3 sentence critique explaining what works and how to improve it`;
+- "feedback": honest, specific critique of what works, what weakens the draft, and conceptual direction only — strictly NO rewritten opener, sample wording, or "e.g." lines`;
 
 const PROFILE_CONTEXT_INSTRUCTION =
-  "PROFILE CONTEXT: Profile screenshots are attached. Check whether the opener references specific details visible in the photos or prompts, reward genuine personalization, and point out strong visual hooks they missed.";
+  "PROFILE CONTEXT: Profile screenshots are attached. Check whether the opener references specific details visible in the photos or prompts, reward genuine personalization, and point out strong visual hooks they missed (describe missed details conceptually — never draft a sample opener line for them).";
 
 export type PromptContextOptions = {
   basePrompt?: string;
