@@ -62,6 +62,154 @@ export type BlogPost = {
 
 export const BLOG_POSTS: readonly BlogPost[] = [
   {
+    slug: "what-to-say-instead-of-hey-on-tinder",
+    metaTitle: "What to Say Instead of Hey on Tinder",
+    metaDescription:
+      'Sending "hey" on Tinder gets buried fast. Here are real Tinder openers scored from 2/10 to 9/10 so you know what actually gets a reply.',
+    title: 'What to Say Instead of "Hey" on Tinder (Scored Examples)',
+    excerpt:
+      '"Hey" isn\'t offensive, it just dumps all the work on the other person. Here are short, normal Tinder first messages that actually get an answer.',
+    publishedAt: "2026-12-28",
+    updatedAt: "2026-12-28",
+    readingTimeMinutes: 4,
+    categoryLabel: "Tinder Guide",
+    appTag: "Tinder",
+    relatedAppSlug: "tinder-opener-checker",
+    midCta: {
+      heading: "Already typed a draft for your match?",
+      description:
+        "Paste it into the checker and get a free 1 to 10 score before you send it.",
+      buttonLabel: "Score my Tinder opener →",
+    },
+    endCta: {
+      heading: "Try your own Tinder opener first",
+      description: `Get a free 1 to 10 score on any text draft, or drop up to ${MAX_SCREENSHOTS} profile screenshots into Full Context (${FULL_CONTEXT_COST} Flames) when their bio is empty.`,
+      buttonLabel: "Open Tinder Opener Checker →",
+    },
+    sections: [
+      {
+        id: "why-hey-gets-ignored",
+        heading: 'Why "Hey" Dies in a Tinder Inbox',
+        paragraphs: [
+          'Nobody gets mad when you send "hey" or "how\'s your week." They just see it on their lock screen while waiting for coffee, think "I\'ll reply later," and never open the thread again.',
+          'The problem isn\'t that "hey" is boring. It\'s that you\'re asking a stranger to invent a conversation topic from scratch. Give them something specific they can answer in five seconds and your reply rate jumps immediately.',
+        ],
+      },
+      {
+        id: "three-real-upgrades",
+        heading: "3 Quick Fixes: From Ignored to Answered",
+        paragraphs: [
+          "You don't need pickup lines from Reddit or weird compliments. Usually it just takes pointing at one real thing on their profile and making a light guess.",
+        ],
+        comparisons: [
+          {
+            context:
+              'Her profile: Photo holding two different iced drinks, bio says "indecisive"',
+            weakOpener:
+              "Hey! Haha what are you drinking in that second pic?",
+            weakScore: 3,
+            strongOpener:
+              'Two drinks at once definitely backs up the "indecisive" bio. Are those both yours or are you holding one hostage?',
+            strongScore: 9,
+            whyItWorks:
+              "It connects her photo to the one word in her bio and gives her an easy joke to play along with.",
+          },
+          {
+            context:
+              "His profile: Mirror gym selfie, photo cooking steak, Spotify tag for Fred again..",
+            weakOpener: "Hey handsome, how's your weekend going?",
+            weakScore: 2,
+            strongOpener:
+              "Serious question about photo 3: how did that steak turn out, and are you actually a good cook or was that a one-time flex?",
+            strongScore: 8,
+            whyItWorks:
+              "Playful teasing beats a generic compliment every time because it gives him an excuse to brag or laugh at himself.",
+          },
+          {
+            context:
+              "Her profile: Zero text in bio, photos in Lisbon, a dachshund on a couch",
+            weakOpener:
+              "No bio? Guess I have to do all the work here 😅",
+            weakScore: 2,
+            strongOpener:
+              "Since you left the bio blank, I'm interviewing the dachshund instead. Is he friendly or does he judge everyone who comes over?",
+            strongScore: 9,
+            whyItWorks:
+              "Complaining about an empty bio sounds salty. Bringing up the dog in a funny way makes replying easy.",
+          },
+        ],
+      },
+      {
+        id: "short-openers-to-steal",
+        heading: "6 Short Tinder Lines You Can Adapt",
+        paragraphs: [
+          "Swap in one detail from your match's photos or tags so it doesn't read like a copy-paste template. Notice how the two weak ones below sound polite on paper, yet leave the chat nowhere to go.",
+        ],
+        scoredExamples: [
+          {
+            label: "For a travel photo",
+            opener:
+              "Wait, is photo 4 in Barcelona or am I totally off?",
+            score: 8,
+            note: "Short, normal, and people almost always write back to confirm or correct your guess.",
+          },
+          {
+            label: "The polite dead end (skip)",
+            opener:
+              "Hey! You have a great smile, how has your day been?",
+            score: 3,
+            note: 'Nice enough, except the only logical answer is "thanks, good, you?" and then the chat stalls.',
+          },
+          {
+            label: "For food or drink photos",
+            opener:
+              "You look like you have strong opinions on tacos. Best spot in town, go.",
+            score: 8,
+            note: 'Works way better than "do you like Mexican food?" and naturally sets up a first date spot.',
+          },
+          {
+            label: "Quick either/or for sparse profiles",
+            opener:
+              "Quick Sunday check based on your photos: out till 2am person or farmers market at 9am person?",
+            score: 8,
+            note: "Takes three words to answer on a phone keyboard, even when they gave you no bio.",
+          },
+          {
+            label: "The overused Google line (skip)",
+            opener:
+              "Do you have a map? Because I just got lost in your eyes.",
+            score: 2,
+            note: "Unless your whole profile is pure comedy, recycled pickup lines mostly get an eye-roll.",
+          },
+          {
+            label: "Direct and relaxed",
+            opener:
+              "Skipping the cheesy pickup lines. You seem genuinely fun, what's been the best part of your week?",
+            score: 8,
+            note: "When nothing on their profile stands out, honest and normal beats trying too hard.",
+          },
+        ],
+        callout: {
+          label: "10-second rule",
+          text: "Before you hit send, ask yourself what you'd type back if someone sent that exact text to you. If you'd have to stop and think, make the question simpler.",
+        },
+      },
+    ],
+    faq: [
+      {
+        question: 'Is "hey" ever okay on Tinder?',
+        answer:
+          "Sometimes it works if you're already both online right when you match and attraction is high, but most of the time it sinks under newer messages. Adding even six extra words about one of their photos gives you a much better shot.",
+      },
+      {
+        question:
+          "What if we matched days ago and neither of us said anything?",
+        answer:
+          'Don\'t apologize for the delay or make it weird with "sorry I\'m never on here." Just send a normal opener about something on their profile as if you matched ten minutes ago.',
+      },
+    ],
+  },
+  {
     slug: "bumble-first-message-examples",
     metaTitle: "Bumble First Message Examples (72h Rule)",
     metaDescription:

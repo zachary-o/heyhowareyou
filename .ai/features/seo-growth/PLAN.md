@@ -52,7 +52,7 @@
   - Автоматично підключити `/blog` та всі `/blog/${slug}` у `src/app/sitemap.ts` і дозволити `/blog` у `src/app/robots.ts`.
 - [ ] **2.3. Публікація практичних статей — каденція 1 стаття на тиждень (живий людський тон, без AI-кліше):**
   - [x] **Тиждень 1 (`2026-12-25`):** `/blog/bumble-first-message-examples` — *Bumble First Message Examples That Actually Get Replies (Under the 72-Hour Rule)* (лінкує на `/bumble-opener-checker`; актуальні правила 72h + 1 opening message для обох).
-  - [ ] **Тиждень 2 (`2027-01-01`):** `/blog/what-to-say-instead-of-hey-on-tinder` — *What to Say Instead of "Hey" on Tinder: 12 Openers Scored 2/10 to 9/10* (лінкує на `/tinder-opener-checker`).
+  - [x] **Тиждень 2 (`2026-12-28`):** `/blog/what-to-say-instead-of-hey-on-tinder` — *What to Say Instead of "Hey" on Tinder (Scored Examples)* (лінкує на `/tinder-opener-checker`, компактний формат 4 min read без довгих тире).
   - [ ] **Тиждень 3 (`2027-01-08`):** `/blog/best-hinge-openers-that-actually-get-replies` — *Best Hinge Openers for Prompts & Photos (With Real 8+/10 Examples)* (лінкує на `/hinge-opener-checker`).
   - [ ] **Тиждень 4 (`2027-01-15`):** `/blog/how-to-start-a-conversation-with-no-bio` — *What to Message When Their Profile Has No Bio (Photo Hook Guide)* (лінкує на `/` і нативно показує цінність режиму `Full Context` по скріншотах).
 - [x] **2.4. Фінальна перевірка, деплой та індексація в Google Search Console:**

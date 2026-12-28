@@ -38,7 +38,12 @@ describe("BLOG_POSTS editorial & SEO guardrails", () => {
 
   it("exposes published posts via lookup helpers", () => {
     const posts = getAllBlogPosts();
-    expect(posts.length).toBeGreaterThanOrEqual(1);
+    expect(posts.length).toBeGreaterThanOrEqual(2);
+
+    const tinderPost = getBlogPostBySlug("what-to-say-instead-of-hey-on-tinder");
+    expect(tinderPost).toBeDefined();
+    expect(getBlogPostCheckerPath(tinderPost!)).toBe("/tinder-opener-checker");
+    expect(getBlogPostsForApp("tinder-opener-checker")).toContain(tinderPost);
 
     const bumblePost = getBlogPostBySlug("bumble-first-message-examples");
     expect(bumblePost).toBeDefined();
@@ -103,12 +108,25 @@ describe("BLOG_POSTS editorial & SEO guardrails", () => {
     }
   });
 
+  it("keeps the Tinder post free of long dashes (em/en dashes)", () => {
+    const tinderPost = getBlogPostBySlug("what-to-say-instead-of-hey-on-tinder");
+    expect(tinderPost).toBeDefined();
+    const serialized = JSON.stringify(tinderPost);
+    expect(serialized).not.toContain("—");
+    expect(serialized).not.toContain("–");
+  });
+
   it("includes /blog and published article URLs with lastModified in sitemap()", () => {
     process.env.NEXT_PUBLIC_APP_URL = "https://checkmyopener.com";
 
     const entries = sitemap();
     const blogIndex = entries.find(
       (entry) => entry.url === "https://checkmyopener.com/blog"
+    );
+    const tinderPostEntry = entries.find(
+      (entry) =>
+        entry.url ===
+        "https://checkmyopener.com/blog/what-to-say-instead-of-hey-on-tinder"
     );
     const bumblePostEntry = entries.find(
       (entry) =>
@@ -117,6 +135,11 @@ describe("BLOG_POSTS editorial & SEO guardrails", () => {
     );
 
     expect(blogIndex).toBeDefined();
+    expect(tinderPostEntry).toMatchObject({
+      url: "https://checkmyopener.com/blog/what-to-say-instead-of-hey-on-tinder",
+      lastModified: "2026-12-28",
+      priority: 0.8,
+    });
     expect(bumblePostEntry).toMatchObject({
       url: "https://checkmyopener.com/blog/bumble-first-message-examples",
       lastModified: "2026-12-25",
