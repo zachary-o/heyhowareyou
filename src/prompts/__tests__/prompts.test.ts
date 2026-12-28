@@ -67,6 +67,9 @@ describe("@/prompts/rate", () => {
         "if I guess a random fact about you, we go to dinner"
       );
       expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain("how many tattoos you have");
+      expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain("question mark NOT required");
+      expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain("stop looking at me like that");
+      expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain("complicated each other's lives");
     });
   });
 
@@ -156,6 +159,7 @@ describe("@/prompts/improve", () => {
       expect(DEFAULT_IMPROVE_SYSTEM_PROMPT).toContain("Are you a...");
       expect(DEFAULT_IMPROVE_SYSTEM_PROMPT).toContain("I noticed you...");
       expect(DEFAULT_IMPROVE_SYSTEM_PROMPT).toContain("cognitive ease");
+      expect(DEFAULT_IMPROVE_SYSTEM_PROMPT).toContain("playful role-reversal");
       expect(DEFAULT_IMPROVE_SYSTEM_PROMPT).toContain("never use long em-dashes");
       expect(DEFAULT_IMPROVE_SYSTEM_PROMPT).toContain("0-1");
       expect(DEFAULT_IMPROVE_SYSTEM_PROMPT).toContain(
