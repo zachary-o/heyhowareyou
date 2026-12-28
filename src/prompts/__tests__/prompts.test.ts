@@ -48,8 +48,11 @@ describe("@/prompts/rate", () => {
       expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain("feedback");
     });
 
-    it("includes few-shot calibration anchors across the full 0-10 scale including cliché pickup lines and strong real openers", () => {
+    it("includes few-shot calibration anchors across the full 0-10 scale including cliché pickup lines, behavioral rules, and strong real openers", () => {
       expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain("Calibration examples");
+      expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain("Behavioral signals to enforce");
+      expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain("Length sweet spot");
+      expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain("Cognitive ease");
       expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain("score 0");
       expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain("score 2");
       expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain("score 5");
@@ -57,6 +60,12 @@ describe("@/prompts/rate", () => {
       expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain("score 8");
       expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain("score 9");
       expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain("Are you a magician?");
+      expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain(
+        "shall we get married right away or meet for dinner first?"
+      );
+      expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain(
+        "if I guess a random fact about you, we go to dinner"
+      );
       expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain("how many tattoos you have");
     });
   });
@@ -141,15 +150,18 @@ describe("@/prompts/improve", () => {
   });
 
   describe("DEFAULT_IMPROVE_SYSTEM_PROMPT", () => {
-    it("is a non-empty fallback prompt string with anti-cliché rules and style examples", () => {
+    it("is a non-empty fallback prompt string with behavioral rules, anti-cliché rules, and em-dash-free style examples", () => {
       expect(typeof DEFAULT_IMPROVE_SYSTEM_PROMPT).toBe("string");
       expect(DEFAULT_IMPROVE_SYSTEM_PROMPT.trim().length).toBeGreaterThan(0);
       expect(DEFAULT_IMPROVE_SYSTEM_PROMPT).toContain("Are you a...");
       expect(DEFAULT_IMPROVE_SYSTEM_PROMPT).toContain("I noticed you...");
+      expect(DEFAULT_IMPROVE_SYSTEM_PROMPT).toContain("cognitive ease");
+      expect(DEFAULT_IMPROVE_SYSTEM_PROMPT).toContain("never use long em-dashes");
       expect(DEFAULT_IMPROVE_SYSTEM_PROMPT).toContain("0-1");
       expect(DEFAULT_IMPROVE_SYSTEM_PROMPT).toContain(
         "Style calibration example"
       );
+      expect(DEFAULT_IMPROVE_SYSTEM_PROMPT).not.toContain("—");
     });
   });
 
