@@ -469,6 +469,22 @@ const DEFAULT_IMPROVED_VARIANT_FEEDBACK =
   "AI-improved opener tailored from your draft.";
 
 /**
+ * Strips LLM-tell em-dashes (—), en-dashes (–), horizontal bars (―), and double hyphens (--)
+ * from generated opener text while preserving normal single hyphens (e.g. "win-win", "7-8").
+ */
+export function sanitizeOpenerDashes(input: string): string {
+  return input
+    .replace(/(\d)[ \t]*[—–―]+[ \t]*(\d)/g, "$1-$2")
+    .replace(/(^|\n)[ \t]*(?:[—–―]+|--+)[ \t]*/g, "$1")
+    .replace(/[ \t]*(?:[—–―]+|--+)[ \t]*(?=\n|$)/g, "")
+    .replace(/([.!?:;,])[ \t]*(?:[—–―]+|--+)[ \t]*/g, "$1 ")
+    .replace(/[ \t]*(?:[—–―]+|--+)[ \t]*([,.;:!?])/g, "$1")
+    .replace(/[ \t]*(?:[—–―]+|--+)[ \t]*/g, ", ")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
+/**
  * Parses and validates the AI opener improvement JSON output, capping at 3 variants.
  * Supports both structured `{ text, score, feedback }` items and plain string fallbacks.
  */
@@ -482,7 +498,7 @@ export function parseImproveResult(raw: string): ImproveResponse {
 
   for (const entry of parsed.variants) {
     if (typeof entry === "string") {
-      const text = entry.trim().slice(0, MAX_OPENER_LENGTH);
+      const text = sanitizeOpenerDashes(entry).slice(0, MAX_OPENER_LENGTH).trim();
       if (text.length === 0) continue;
 
       items.push({
@@ -491,7 +507,9 @@ export function parseImproveResult(raw: string): ImproveResponse {
         feedback: DEFAULT_IMPROVED_VARIANT_FEEDBACK,
       });
     } else if (isRecord(entry) && typeof entry.text === "string") {
-      const text = entry.text.trim().slice(0, MAX_OPENER_LENGTH);
+      const text = sanitizeOpenerDashes(entry.text)
+        .slice(0, MAX_OPENER_LENGTH)
+        .trim();
       if (text.length === 0) continue;
 
       const rawScore =

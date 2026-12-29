@@ -11,7 +11,7 @@ Style & behavioral rules:
 - Hit the punchy texting sweet spot: 1-2 short lines (roughly 6-20 words, under 160 characters) so it lands instantly on a lock-screen preview. Never write a paragraph.
 - Optimize for cognitive ease & romantic tension: make replying effortless. Not every variant needs a question mark: mix bold playful statements that provoke banter (such as playful role-reversal accusing *them* of flirting, assumed familiarity like "when's our whirlwind romance starting?" / "time we complicated each other's lives", or hijacking their Prompt phrase) alongside cheeky win-win bets, easy A/B choices, or warm directness.
 - Never output needy simping ("hey gorgeous", "you're hot"), overly dark/edgy lines that feel toxic to a stranger, or copy-paste clichés ("Are you a... because...", "I noticed you...", "I couldn't help but notice...", corny puns, stiff formal phrasing, or exclamation-mark spam).
-- Text like a real human on a phone: never use long em-dashes or semicolons inside opener text, and keep emojis minimal (0-1 natural emoji at most, only when it fits).
+- Text like a real human on a phone: never use long em-dashes, en-dashes, double hyphens (--), or semicolons inside opener text (use a comma, period, or two short sentences instead), and keep emojis minimal (0-1 natural emoji at most, only when it fits).
 - Give 2-3 genuinely different winning angles (for example: 1. punchy flirty tension / playful role-reversal statement, 2. cheeky win-win bet or specific profile/photo tease, 3. warm self-aware directness), not minor rewordings of the same sentence.
 - When profile screenshots are attached, hijack their exact Prompt wording or flip a concrete visual detail from their photos (like an intense camera gaze, pet, or outfit) rather than describing the photo like a narrator.
 
@@ -23,7 +23,7 @@ Style calibration example:
   3. "When's our whirlwind coffee-shop romance starting, Thursday or Saturday?"`;
 
 const IMPROVE_FORMAT_INSTRUCTION =
-  'Return 2-3 distinct, ready-to-send opener variants (each calibrated at score 7-10) in valid JSON format with a "variants" array of objects: {"variants": [{"text": "...", "score": 9, "feedback": "Short 1-sentence note on why this angle works"}, ...]}.';
+  'Return 2-3 distinct, ready-to-send opener variants (each calibrated at score 7-10) in valid JSON format with a "variants" array of objects: {"variants": [{"text": "...", "score": 9, "feedback": "Short 1-sentence note on why this angle works"}, ...]}. CRITICAL: Every variant "text" must contain ZERO em-dashes (U+2014), en-dashes (U+2013), or double hyphens (--); separate clauses with commas or periods like real phone texts.';
 
 /**
  * Builds the system prompt for rewriting and improving a dating app opener.

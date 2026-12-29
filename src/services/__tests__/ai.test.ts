@@ -352,7 +352,7 @@ describe("improveOpenerWithAI", () => {
 
     const result = await improveOpenerWithAI({
       opener: "Cute dog",
-      feedback: "Good observation, make it a fun question.",
+      feedback: "Good observation — make it a fun question.",
       app: "Hinge",
       screenshots,
       env: BASE_ENV,
@@ -387,7 +387,10 @@ describe("improveOpenerWithAI", () => {
     }>;
     const textPart = parts.find((p) => p.type === "text");
     expect(textPart?.text).toContain("Cute dog");
-    expect(textPart?.text).toContain("Good observation, make it a fun question.");
+    expect(textPart?.text).toContain(
+      "Good observation, make it a fun question."
+    );
+    expect(textPart?.text).not.toContain("—");
 
     const imageUrls = parts
       .filter((p) => p.type === "image_url")

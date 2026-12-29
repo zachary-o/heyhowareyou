@@ -16,6 +16,7 @@ import {
   parseImproveResult,
   parseRateResult,
   parseSavedSearchParams,
+  sanitizeOpenerDashes,
   validateBookmarkRequest,
   validateDeleteOpenerRequest,
   validateImproveRequest,
@@ -526,9 +527,50 @@ describe("parseImproveResult", () => {
     });
   });
 
+  it("strips LLM em-dashes, en-dashes, horizontal bars, and double hyphens from variant text while preserving normal single hyphens", () => {
+    expect(
+      sanitizeOpenerDashes(
+        "Bold take — are you always this adventurous, or just on weekends?"
+      )
+    ).toBe("Bold take, are you always this adventurous, or just on weekends?");
+    expect(
+      sanitizeOpenerDashes("Fair warning—I only swiped for your golden retriever")
+    ).toBe("Fair warning, I only swiped for your golden retriever");
+    expect(
+      sanitizeOpenerDashes(
+        "Your dog — easily the real CEO here — looks hard to impress"
+      )
+    ).toBe("Your dog, easily the real CEO here, looks hard to impress");
+    expect(
+      sanitizeOpenerDashes(
+        "Win-win bet -- 7–8 pm Thursday or low-pressure coffee Saturday?"
+      )
+    ).toBe("Win-win bet, 7-8 pm Thursday or low-pressure coffee Saturday?");
+
+    const parsed = parseImproveResult(
+      JSON.stringify({
+        variants: [
+          {
+            text: "Wait — is that Kyoto in your third photo?",
+            score: 9,
+            feedback: "Specific hook — works well.",
+          },
+          "Quick check—coffee snob or chaos iced-latte person?",
+        ],
+      })
+    );
+
+    expect(parsed.variants).toEqual([
+      "Wait, is that Kyoto in your third photo?",
+      "Quick check, coffee snob or chaos iced-latte person?",
+    ]);
+    expect(parsed.items?.map((item) => item.text)).toEqual(parsed.variants);
+  });
+
   it("throws on empty array, non-array variants, or unparseable input", () => {
     expect(() => parseImproveResult('{"variants": []}')).toThrow();
     expect(() => parseImproveResult('{"variants": ["   ", ""]}')).toThrow();
+    expect(() => parseImproveResult('{"variants": [" — ", "--"]}')).toThrow();
     expect(() => parseImproveResult('{"variants": [{"text": "   "}]}')).toThrow();
     expect(() => parseImproveResult('{"variants": "not-an-array"}')).toThrow();
     expect(() => parseImproveResult("{}")).toThrow();

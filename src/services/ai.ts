@@ -3,6 +3,7 @@ import {
   type ParsedRateResult,
   parseImproveResult,
   parseRateResult,
+  sanitizeOpenerDashes,
 } from "@/lib/validation";
 import { buildImproveSystemPrompt } from "@/prompts/improve";
 import { buildRateSystemPrompt, readRuntimeEnv } from "@/prompts/rate";
@@ -411,7 +412,7 @@ function buildMockImproveResult(params: ImproveOpenerParams): ImproveResponse {
   const appLabel = params.app ?? "General";
   const items = [
     {
-      text: `[${appLabel}${shotCount > 0 ? ` + ${shotCount} photo(s)` : ""}] Bold take — are you always this adventurous, or just on weekends?`,
+      text: `[${appLabel}${shotCount > 0 ? ` + ${shotCount} photo(s)` : ""}] Bold take, are you always this adventurous, or just on weekends?`,
       score: 8,
       feedback: "Playful challenge that makes it effortless for them to reply.",
     },
@@ -485,7 +486,8 @@ export async function improveOpenerWithAI(
     hasScreenshots,
   });
 
-  const userText = `Original opener: ${opener}\nFeedback: ${feedback}`;
+  const deprimedFeedback = sanitizeOpenerDashes(feedback);
+  const userText = `Original opener: ${opener}\nFeedback: ${deprimedFeedback}`;
   const rawContent = await requestChatCompletion({
     useMultimodal: true,
     systemPrompt,
