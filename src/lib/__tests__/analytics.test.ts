@@ -3,6 +3,8 @@ import {
   _resetAnonymousSessionIdForTests,
   flushPageleave,
   generateUuidV7,
+  isLikelyBotDimensions,
+  isLikelyBotUserAgent,
   resumeActivePageOnVisible,
   trackEvent,
   trackPageview,
@@ -356,5 +358,106 @@ describe("@/lib/analytics", () => {
     await expect(
       trackServerEvent("purchase_completed", "user_abc", { item: "top_openers" })
     ).resolves.toBeUndefined();
+  });
+
+  it("drops client events from headless browsers, crawlers, and synthetic bot viewports while allowing real devices", () => {
+    process.env.NEXT_PUBLIC_POSTHOG_KEY = "phc_test_key";
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 204 }));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    // Unit checks on UA + dimensions classifiers
+    expect(
+      isLikelyBotUserAgent(
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.6422.60 Safari/537.36 Edge/12.246"
+      )
+    ).toBe(true);
+    expect(
+      isLikelyBotUserAgent(
+        "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0 Mobile Safari/537.36 (compatible; Google-Safety; +http://www.google.com/bot.html)"
+      )
+    ).toBe(true);
+    expect(
+      isLikelyBotUserAgent(
+        "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36"
+      )
+    ).toBe(true);
+    expect(
+      isLikelyBotUserAgent(
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36"
+      )
+    ).toBe(true);
+    expect(
+      isLikelyBotUserAgent(
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.3"
+      )
+    ).toBe(true);
+
+    // Real phones & desktops (including "Cubot" brand ending in "bot") must NOT be flagged
+    expect(
+      isLikelyBotUserAgent(
+        "Mozilla/5.0 (Linux; Android 14; CUBOT KingKong 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+      )
+    ).toBe(false);
+    expect(
+      isLikelyBotDimensions(
+        {
+          screenWidth: 1710,
+          screenHeight: 1107,
+          viewportWidth: 1710,
+          viewportHeight: 952,
+        },
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+      )
+    ).toBe(false);
+    expect(
+      isLikelyBotDimensions({
+        screenWidth: 2000,
+        screenHeight: 2000,
+        viewportWidth: 1050,
+        viewportHeight: 1893,
+      })
+    ).toBe(true);
+    expect(
+      isLikelyBotDimensions(
+        {
+          screenWidth: 1920,
+          screenHeight: 1080,
+          viewportWidth: 1920,
+          viewportHeight: 1080,
+        },
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7_8 like Mac OS X) AppleWebKit/605.1.15"
+      )
+    ).toBe(true);
+
+    // navigator.webdriver = true blocks trackEvent completely
+    Object.defineProperty(globalThis, "window", {
+      value: {
+        innerWidth: 1440,
+        innerHeight: 800,
+        screen: { width: 1536, height: 864 },
+        location: {
+          href: "https://checkmyopener.com/",
+          pathname: "/",
+          host: "checkmyopener.com",
+          search: "",
+        },
+      },
+      configurable: true,
+      writable: true,
+    });
+    Object.defineProperty(globalThis, "navigator", {
+      value: {
+        webdriver: true,
+        userAgent:
+          "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.0.0 Safari/537.36",
+      },
+      configurable: true,
+      writable: true,
+    });
+
+    trackEvent("$pageview");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

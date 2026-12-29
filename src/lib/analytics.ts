@@ -52,6 +52,95 @@ const UTM_KEYS = [
   "utm_content",
 ] as const;
 
+const BOT_USER_AGENT_PATTERN =
+  /(?:\b(?!cubot\b)[a-z0-9_-]*bot\b|crawl|spider|slurp|mediapartners|google-safety|googleother|google-inspectiontool|apis-google|facebookexternalhit|meta-externalagent|meta-externalfetcher|lighthouse|pagespeed|gtmetrix|pingdom|uptimerobot|statuscake|datadog|headlesschrome|phantomjs|slimerjs|puppeteer|playwright|selenium|cypress|curl\/|wget\/|python-requests|axios\/|go-http-client|node-fetch|undici)/i;
+
+/**
+ * Detects known crawlers, link-moderation scanners, and synthetic headless User-Agents.
+ */
+export function isLikelyBotUserAgent(userAgent?: string | null): boolean {
+  if (!userAgent) return false;
+  const ua = userAgent.trim();
+  if (!ua) return false;
+
+  if (BOT_USER_AGENT_PATTERN.test(ua)) return true;
+  // Spoofed Chrome 100+ paired with legacy 2015 EdgeHTML token (e.g. "Chrome/125... Edge/12.246")
+  if (/Chrome\/1\d{2}\..*\bEdge\/12\./i.test(ua)) return true;
+  // Synthetic script UA omitting "(KHTML, like Gecko)" before Chrome/
+  if (/AppleWebKit\/537\.36\s+Chrome\//i.test(ua)) return true;
+  // Truncated fake Safari token at end of UA (e.g. "Safari/537.3")
+  if (/Safari\/537\.3$/i.test(ua)) return true;
+  // Hardcoded Chrome DevTools / Lighthouse Nexus 5 Android 6.0 emulation preset
+  if (/Android 6\.0;\s*Nexus 5 Build\/MRA58N\)/i.test(ua)) return true;
+
+  return false;
+}
+
+/**
+ * Detects virtual headless framebuffers that never occur on real consumer displays.
+ */
+export function isLikelyBotDimensions(
+  dims: {
+    screenWidth?: number | null;
+    screenHeight?: number | null;
+    viewportWidth?: number | null;
+    viewportHeight?: number | null;
+  },
+  userAgent?: string | null
+): boolean {
+  const sw = dims.screenWidth;
+  const sh = dims.screenHeight;
+  const vw = dims.viewportWidth;
+  const vh = dims.viewportHeight;
+
+  if (typeof sw !== "number" || typeof sh !== "number" || sw <= 0 || sh <= 0) {
+    return false;
+  }
+
+  // Headless Chromium / Xvfb default 800x600 virtual screen
+  if (sw === 800 && sh === 600) return true;
+  // Meta link-moderation sandbox virtual screen (2000x2000)
+  if (sw === 2000 && sh === 2000) return true;
+  // Headless square 1024x1024 virtual framebuffer
+  if (sw === 1024 && sh === 1024 && vw === 1024 && vh === 1024) return true;
+  // Spoofed iPhone UA running on a desktop/headless 1920x1080 or 1600x1200 screen
+  if (
+    userAgent &&
+    /\biPhone\b/i.test(userAgent) &&
+    ((sw === 1920 && sh === 1080) || (sw === 1600 && sh === 1200))
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+function isLikelyBotClientEnvironment(): boolean {
+  if (typeof navigator !== "undefined") {
+    if (navigator.webdriver === true) return true;
+    if (isLikelyBotUserAgent(navigator.userAgent)) return true;
+  }
+
+  if (typeof window !== "undefined") {
+    const ua = typeof navigator !== "undefined" ? navigator.userAgent : null;
+    if (
+      isLikelyBotDimensions(
+        {
+          screenWidth: window.screen?.width,
+          screenHeight: window.screen?.height,
+          viewportWidth: window.innerWidth,
+          viewportHeight: window.innerHeight,
+        },
+        ua
+      )
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 let cachedAnonymousId: string | null = null;
 let cachedSessionId: string | null = null;
 let cachedWindowId: string | null = null;
@@ -319,6 +408,7 @@ export function trackEvent(
   options?: TrackEventOptions
 ): void {
   if (typeof window === "undefined") return;
+  if (isLikelyBotClientEnvironment()) return;
   const config = getPostHogConfig();
   if (!config) return;
 

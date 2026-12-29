@@ -69,6 +69,13 @@ describe("buildHomeJsonLd", () => {
 
     expect(faqPage["@type"]).toBe("FAQPage");
     expect(faqPage.mainEntity).toHaveLength(HOME_FAQ_ITEMS.length);
+    expect(
+      HOME_FAQ_ITEMS.some(
+        (item) =>
+          item.answer.includes("no subscription") &&
+          item.answer.includes("never expire")
+      )
+    ).toBe(true);
     expect(faqPage.mainEntity?.[0]).toEqual({
       "@type": "Question",
       name: HOME_FAQ_ITEMS[0].question,

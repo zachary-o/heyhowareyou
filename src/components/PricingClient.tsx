@@ -111,7 +111,7 @@ export default function PricingClient() {
     <div className="w-full">
       <PageHeader
         title="Level up your game"
-        subtitle="Use Flames for full context ratings and improvements, or unlock the Top Openers vault forever."
+        subtitle="One-time Flame packs that never expire — no subscriptions, no recurring charges. Or unlock the Top Openers vault forever."
       />
 
       {error && (
@@ -126,7 +126,7 @@ export default function PricingClient() {
       {/* Flames packs — 3-column catalog on desktop, stacked on mobile */}
       <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-text-muted uppercase tracking-widest mb-3">
         <FlameIcon size={12} className="text-accent-flame" />
-        Flames — pay per use (never expire)
+        Flames — one-time packs · no subscription · never expire
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mb-8">
@@ -189,6 +189,10 @@ export default function PricingClient() {
                 <p className="text-text-secondary text-xs leading-relaxed">
                   {pack.fullUses}x Full Context checks or {pack.improveUses}x AI
                   rewrites
+                </p>
+
+                <p className="text-text-muted text-[11px] font-medium">
+                  One-time payment · Never expires
                 </p>
               </div>
 

@@ -87,4 +87,52 @@ describe("POST /api/pulse", () => {
     expect(res.status).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("silently drops bot and link-scanner requests with 204 without forwarding to PostHog", async () => {
+    const fetchMock = vi.fn();
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const botUaReq = new NextRequest("https://checkmyopener.com/api/pulse", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "user-agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.6422.60 Safari/537.36 Edge/12.246",
+      },
+      body: JSON.stringify({
+        event: "$pageview",
+        distinct_id: "anon_bot_1",
+        properties: { $pathname: "/explore" },
+      }),
+    });
+
+    const metaScannerReq = new NextRequest(
+      "https://checkmyopener.com/api/pulse",
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "user-agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36",
+        },
+        body: JSON.stringify({
+          event: "$pageview",
+          distinct_id: "anon_meta_scanner",
+          properties: {
+            $pathname: "/",
+            $screen_width: 2000,
+            $screen_height: 2000,
+            $viewport_width: 1050,
+            $viewport_height: 1893,
+          },
+        }),
+      }
+    );
+
+    const res1 = await POST(botUaReq);
+    const res2 = await POST(metaScannerReq);
+    expect(res1.status).toBe(204);
+    expect(res2.status).toBe(204);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

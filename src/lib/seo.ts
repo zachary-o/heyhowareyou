@@ -27,7 +27,7 @@ export const HOME_FAQ_ITEMS: readonly FaqItem[] = [
   },
   {
     question: `Is ${SITE_NAME} free to use?`,
-    answer: `Yes. Basic text rating is free with no account required. Creating a free account gives you ${INITIAL_CREDITS} bonus Flames to try Full Context screenshot analysis (${FULL_CONTEXT_COST} Flames) and AI Improve rewrites (${IMPROVE_COST} Flames).`,
+    answer: `Yes. Basic text rating is free with no account required. Creating a free account gives you ${INITIAL_CREDITS} bonus Flames to try Full Context screenshot analysis (${FULL_CONTEXT_COST} Flames) and AI Improve rewrites (${IMPROVE_COST} Flames). Need more later? Flame packs are a one-time purchase with no subscription, and your Flames never expire.`,
   },
   {
     question: "Are my profile screenshots stored or shared?",

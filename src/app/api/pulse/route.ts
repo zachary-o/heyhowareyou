@@ -1,4 +1,8 @@
-import { getPostHogConfig } from "@/lib/analytics";
+import {
+  getPostHogConfig,
+  isLikelyBotDimensions,
+  isLikelyBotUserAgent,
+} from "@/lib/analytics";
 import { NextRequest, NextResponse } from "next/server";
 
 const MAX_BODY_BYTES = 65_536;
@@ -76,6 +80,39 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const rawProps = isPlainObject(parsed.properties) ? parsed.properties : {};
   const clientIp = extractClientIp(request);
   const userAgent = request.headers.get("user-agent")?.trim() || null;
+  const payloadUserAgent =
+    typeof rawProps.$raw_user_agent === "string"
+      ? rawProps.$raw_user_agent.trim()
+      : null;
+  const effectiveUserAgent = payloadUserAgent || userAgent;
+
+  if (
+    isLikelyBotUserAgent(userAgent) ||
+    isLikelyBotUserAgent(payloadUserAgent) ||
+    isLikelyBotDimensions(
+      {
+        screenWidth:
+          typeof rawProps.$screen_width === "number"
+            ? rawProps.$screen_width
+            : null,
+        screenHeight:
+          typeof rawProps.$screen_height === "number"
+            ? rawProps.$screen_height
+            : null,
+        viewportWidth:
+          typeof rawProps.$viewport_width === "number"
+            ? rawProps.$viewport_width
+            : null,
+        viewportHeight:
+          typeof rawProps.$viewport_height === "number"
+            ? rawProps.$viewport_height
+            : null,
+      },
+      effectiveUserAgent
+    )
+  ) {
+    return new NextResponse(null, { status: 204 });
+  }
 
   const properties: Record<string, unknown> = {
     ...rawProps,

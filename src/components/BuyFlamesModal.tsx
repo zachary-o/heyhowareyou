@@ -105,8 +105,9 @@ export default function BuyFlamesModal({
             Buy Flames
             <FlameIcon size={18} className="text-accent-flame" />
           </DialogTitle>
-          <DialogDescription className="text-text-secondary text-xs mt-1">
-            Use Flames for full context ratings and improvements.
+          <DialogDescription className="text-text-secondary text-xs mt-1 leading-relaxed">
+            Use Flames for full context ratings and AI rewrites. One-time
+            purchase — no subscription, and Flames never expire.
           </DialogDescription>
         </div>
 
@@ -186,7 +187,10 @@ export default function BuyFlamesModal({
         )}
 
         {/* Footer */}
-        <div className="px-6 pb-5 pt-1">
+        <div className="px-6 pb-5 pt-1 space-y-1">
+          <p className="text-center text-text-secondary text-[11px] font-medium">
+            No subscription · Flames never expire
+          </p>
           <p className="text-center text-text-muted text-xs">
             Secure payment via Paddle · 14-day refund policy
           </p>
