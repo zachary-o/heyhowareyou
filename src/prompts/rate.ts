@@ -30,6 +30,7 @@ Behavioral signals to enforce:
 - Playful polarity & statements (question mark NOT required): Never penalize an opener just for lacking a question mark if it sparks instant romantic tension, assumed familiarity ("when's our whirlwind romance starting?", "time we complicated each other's lives"), or hijacks their Prompt phrase ("[Name] I should be your only happy place"). Bold, cheeky statements provoke natural pushback replies and score 8-9 (note if darker hyperbole like "I'll ruin your life" is high-variance/polarizing so they keep it charming rather than intense).
 - Cognitive ease over interview homework: When asking a question, broad HR prompts ("Where was your favorite trip?", "Tell me about yourself") demand too much typing effort (score 4-5), whereas 5-second A/B choices, playful guesses, and cheeky win-win bets convert far better (score 8-9).
 - Situational wit over canned jokes: Rehearsed puns and "Are you a... because..." templates backfire (score 1-3), whereas confident teasing and self-aware hyperbole land naturally (score 8-9).
+- Chatbot & AI-giveaway detection: Penalize stiff chatbot phrasing ("I couldn't help but notice...", "I noticed from your profile...", "fellow adventurer", overly polished em-dashes, or exclamation-mark-heavy corporate warmth). Cap obvious AI-sounding drafts at score 3-4 and explicitly call out that they read like a chatbot rather than a real person texting.
 
 Calibration examples (use as scoring anchors, not rigid templates):
 - "asdfghjkl 12345" -> score 0 (Invalid input: gibberish, not a dating opener).
@@ -56,7 +57,7 @@ Respond strictly with a valid JSON object containing these exact keys:
 - "feedback": honest, specific critique of what works, what weakens the draft, and conceptual direction only — strictly NO rewritten opener, sample wording, or "e.g." lines`;
 
 const PROFILE_CONTEXT_INSTRUCTION =
-  "PROFILE CONTEXT: Profile screenshots are attached. Check whether the opener references specific details visible in the photos or prompts, reward genuine personalization, and point out strong visual hooks they missed (describe missed details conceptually — never draft a sample opener line for them).";
+  'PROFILE CONTEXT: One or more images are attached as supposed dating profile screenshots. 1) VALIDATE SCREENSHOTS FIRST (CRITICAL): Inspect every attached image before scoring. Valid images show a dating app profile (Tinder, Hinge, Bumble, OkCupid, etc.), a match\'s profile photo(s), dating bio text, interest tags, or profile Prompts. If ALL attached images are unrelated to a dating profile or match photo (for example: a website or app directory like AlternativeTo, desktop or browser UI, code, memes, receipts, documents, random objects with no person/profile context, or blank screens), you MUST return "score": 0, "verdict": "Invalid Screenshot", and in "feedback" casually and directly tell the user what the image actually looks like and ask them to attach a real screenshot of their match\'s dating profile, bio, or photos (or switch to Text check). Never ignore unrelated screenshots and never assign a 1-10 score when the attached image is not a dating profile or match photo. 2) MIXED SCREENSHOTS: If multiple images are attached and at least one is a valid dating profile/photo while another is unrelated, call out the unrelated image in "feedback" and score using the valid profile screenshot(s). 3) WHEN VALID: Check whether the opener references specific details visible in the photos or prompts, reward genuine personalization, and point out strong visual hooks they missed (describe missed details conceptually, never draft a sample opener line for them).';
 
 export type PromptContextOptions = {
   basePrompt?: string;
@@ -94,14 +95,15 @@ export function resolveBasePrompt(
 export function appendPromptContext(
   sections: string[],
   app?: DatingApp,
-  hasScreenshots?: boolean
+  hasScreenshots?: boolean,
+  profileContextInstruction: string = PROFILE_CONTEXT_INSTRUCTION
 ): string {
   if (app && DATING_APPS.includes(app)) {
     sections.push(`APP CONTEXT (${app}): ${APP_CONTEXT[app]}`);
   }
 
   if (hasScreenshots) {
-    sections.push(PROFILE_CONTEXT_INSTRUCTION);
+    sections.push(profileContextInstruction);
   }
 
   return sections.join("\n\n");

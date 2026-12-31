@@ -5,8 +5,10 @@ export type AnalyticsEventName =
   | "rate_submitted"
   | "rate_completed"
   | "improve_clicked"
+  | "generate_submitted"
   | "opener_saved"
   | "opener_shared"
+  | "score_shared"
   | "checkout_started"
   | "purchase_completed";
 

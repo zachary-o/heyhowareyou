@@ -1,5 +1,3 @@
-import { auth } from "@clerk/nextjs/server";
-import { NextRequest, NextResponse } from "next/server";
 import { FULL_CONTEXT_COST, MIN_PUBLIC_SCORE } from "@/consts";
 import {
   deductUserCredits,
@@ -15,9 +13,12 @@ import {
   recordRestrictedOpenerFingerprint,
 } from "@/lib/opener-fingerprint";
 import { checkRateLimit, getClientIp } from "@/lib/ratelimit";
+import { incrementOpenersRatedCount } from "@/lib/site-stats";
 import { validateRateRequest } from "@/lib/validation";
 import { rateOpenerWithAI } from "@/services/ai";
 import type { OpenerSource } from "@/types";
+import { auth } from "@clerk/nextjs/server";
+import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(req: NextRequest) {
   const parsed = await parseAndValidate(req, validateRateRequest);
@@ -62,13 +63,18 @@ export async function POST(req: NextRequest) {
       getRestrictedOpenerFingerprint(opener),
     ]);
 
-    if (requestHasScreenshots && matchedKind !== "ai") {
+    if (requestHasScreenshots && aiResult.score > 0 && matchedKind !== "ai") {
       await recordRestrictedOpenerFingerprint(opener, "screenshot");
+    }
+
+    if (aiResult.score > 0) {
+      await incrementOpenersRatedCount();
     }
 
     const source: OpenerSource = matchedKind === "ai" ? "ai" : "user";
     const hasScreenshots =
-      requestHasScreenshots || matchedKind === "screenshot";
+      (requestHasScreenshots && aiResult.score > 0) ||
+      matchedKind === "screenshot";
     const canPublish =
       aiResult.score >= MIN_PUBLIC_SCORE &&
       source === "user" &&

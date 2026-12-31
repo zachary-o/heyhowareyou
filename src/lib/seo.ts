@@ -18,8 +18,12 @@ export type FaqItem = {
 
 export const HOME_FAQ_ITEMS: readonly FaqItem[] = [
   {
+    question: `Why use ${SITE_NAME} instead of asking ChatGPT?`,
+    answer: `General chatbots are trained to be polite and agreeable, so they flatter weak drafts and suggest multi-question interview homework that stalls out on dating apps. ${SITE_NAME} is built specifically on proven high-reply openers, behavioral dating research (cognitive ease, playful polarity, and role-reversal), visual hook extraction from profile screenshots, and app-specific mechanics for Tinder, Hinge, and Bumble.`,
+  },
+  {
     question: `How does ${SITE_NAME} work?`,
-    answer: `Paste your dating app first message to get an instant, free 1–10 score and honest AI feedback. For deeper advice, switch to Full Context to upload up to ${MAX_SCREENSHOTS} profile screenshots, or generate 2–3 tailored rewrites.`,
+    answer: `Paste your dating app first message to get an instant, free 1–10 score and honest AI feedback. For deeper advice, switch to screenshot mode to upload up to ${MAX_SCREENSHOTS} profile screenshots, or generate 2–3 tailored rewrites.`,
   },
   {
     question: "Which dating apps does it support?",
@@ -37,7 +41,7 @@ export const HOME_FAQ_ITEMS: readonly FaqItem[] = [
   {
     question: `What makes a dating opener score ${MIN_PUBLIC_SCORE}/10 or higher?`,
     answer:
-      'Strong openers feel natural rather than scripted, reference something specific from your match\'s profile, and make it easy and fun to reply — no generic "hey" or overused pickup lines.',
+      'Strong openers feel natural rather than scripted, reference something specific from your match\'s profile, and make it easy and fun to reply, with no generic "hey" or overused pickup lines.',
   },
   {
     question: "How does Publish & Earn work?",

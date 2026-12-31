@@ -20,8 +20,8 @@ export function AppFooter() {
             <span>{SITE_NAME}</span>
           </Link>
           <p className="text-xs text-text-muted leading-relaxed max-w-xs">
-            Because &ldquo;Hey, how are you&rdquo; isn&apos;t working — honest
-            feedback before you hit send.
+            Because &ldquo;Hey, how are you&rdquo; isn&apos;t working. Honest,
+            research-backed feedback before you hit send.
           </p>
         </div>
 
@@ -94,7 +94,7 @@ export function AppFooter() {
 
       <div className="border-t border-border-subtle">
         <p className="mx-auto w-full max-w-6xl px-4 py-4 text-[11px] text-text-muted">
-          © {new Date().getFullYear()} {SITE_NAME}. Independent AI tool — not
+          © {new Date().getFullYear()} {SITE_NAME}. Independent AI tool, not
           affiliated with Tinder, Hinge, Bumble, or OkCupid.
         </p>
       </div>

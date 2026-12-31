@@ -13,12 +13,14 @@ import {
 import {
   escapeIlikePattern,
   extractJsonString,
+  parseGenerateResult,
   parseImproveResult,
   parseRateResult,
   parseSavedSearchParams,
   sanitizeOpenerDashes,
   validateBookmarkRequest,
   validateDeleteOpenerRequest,
+  validateGenerateRequest,
   validateImproveRequest,
   validatePatchOpenerRequest,
   validateRateRequest,
@@ -681,5 +683,61 @@ describe("validateDeleteOpenerRequest", () => {
         expect(res.error.length).toBeGreaterThan(0);
       }
     }
+  });
+});
+
+describe("validateGenerateRequest & parseGenerateResult", () => {
+  it("requires 1..MAX_SCREENSHOTS screenshots and validates optional app", () => {
+    const okRes = validateGenerateRequest({
+      app: "Bumble",
+      screenshots: [{ data: VALID_BASE64, mimeType: "image/png" }],
+    });
+    expect(okRes).toEqual({
+      ok: true,
+      data: {
+        app: "Bumble",
+        screenshots: [{ data: VALID_BASE64, mimeType: "image/png" }],
+      },
+    });
+
+    for (const invalid of [
+      null,
+      {},
+      { screenshots: [] },
+      { app: "FakeApp", screenshots: [{ data: VALID_BASE64, mimeType: "image/png" }] },
+    ]) {
+      const bad = validateGenerateRequest(invalid);
+      expect(bad.ok).toBe(false);
+      if (!bad.ok) expect(bad.status).toBe(400);
+    }
+  });
+
+  it("parses both invalidScreenshot rejections and valid dash-sanitized opener variants", () => {
+    const rejected = parseGenerateResult(
+      '{"invalidScreenshot": true, "feedback": "That is a desktop screenshot.", "variants": []}'
+    );
+    expect(rejected).toEqual({
+      invalidScreenshot: true,
+      feedback: "That is a desktop screenshot.",
+      variants: [],
+      items: [],
+    });
+
+    const generated = parseGenerateResult(
+      JSON.stringify({
+        invalidScreenshot: false,
+        variants: [
+          {
+            text: "Quick bet — loser of Mario Kart buys the iced matcha",
+            score: 9,
+            feedback: "Hooks into two profile details.",
+          },
+        ],
+      })
+    );
+    expect(generated.invalidScreenshot).toBe(false);
+    expect(generated.items[0]?.text).toBe(
+      "Quick bet, loser of Mario Kart buys the iced matcha"
+    );
   });
 });

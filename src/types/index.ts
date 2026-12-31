@@ -56,6 +56,13 @@ export type ImproveResponse = {
   items?: ImprovedVariantItem[];
 };
 
+export type GenerateResponse = {
+  variants: string[];
+  items: ImprovedVariantItem[];
+  invalidScreenshot?: boolean;
+  feedback?: string;
+};
+
 export type SavedTab = "my" | "ai" | "bookmarked";
 export type SavedSort = "newest" | "oldest" | "score_desc" | "score_asc";
 

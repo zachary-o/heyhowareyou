@@ -1,6 +1,7 @@
 "use client";
 
 import { OpenerType } from "@/types";
+import { SignInButton } from "@clerk/nextjs";
 import { AlertCircle, Check, Save } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -14,7 +15,7 @@ export default function TopOpener({
   initialSaved = false,
 }: {
   opener: OpenerType;
-  currentUserId: string;
+  currentUserId: string | null;
   initialSaved?: boolean;
 }) {
   const [saving, setSaving] = useState(false);
@@ -86,27 +87,39 @@ export default function TopOpener({
             </span>
           )}
 
-          {!isCurrentUserAuthor && (
-            <Button
-              type="button"
-              variant={saved ? "secondary" : "ghost"}
-              size="sm"
-              onClick={() => void handleToggleSave()}
-              disabled={saving}
-              aria-label={saved ? "Remove bookmark" : "Bookmark opener"}
-            >
-              {saving ? (
-                <span className="w-3 h-3 border-2 border-current/30 border-t-current rounded-full animate-spin" />
-              ) : saved ? (
-                <>
-                  <Check size={14} aria-hidden="true" />
-                  Saved
-                </>
-              ) : (
-                <Save size={14} aria-hidden="true" />
-              )}
-            </Button>
-          )}
+          {!isCurrentUserAuthor &&
+            (currentUserId ? (
+              <Button
+                type="button"
+                variant={saved ? "secondary" : "ghost"}
+                size="sm"
+                onClick={() => void handleToggleSave()}
+                disabled={saving}
+                aria-label={saved ? "Remove bookmark" : "Bookmark opener"}
+              >
+                {saving ? (
+                  <span className="w-3 h-3 border-2 border-current/30 border-t-current rounded-full animate-spin" />
+                ) : saved ? (
+                  <>
+                    <Check size={14} aria-hidden="true" />
+                    Saved
+                  </>
+                ) : (
+                  <Save size={14} aria-hidden="true" />
+                )}
+              </Button>
+            ) : (
+              <SignInButton mode="modal">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Sign in to bookmark opener"
+                >
+                  <Save size={14} aria-hidden="true" />
+                </Button>
+              </SignInButton>
+            ))}
 
           <CopyToClipboard text={opener.text} />
         </div>

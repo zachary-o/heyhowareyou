@@ -1,3 +1,4 @@
+import ExplorePaywallCard from "@/components/ExplorePaywallCard";
 import ExploreUnlockPending from "@/components/ExploreUnlockPending";
 import { FlameIcon } from "@/components/FlameIcon";
 import { PageHeader } from "@/components/PageHeader";
@@ -9,7 +10,6 @@ import { OpenerType } from "@/types";
 import { auth } from "@clerk/nextjs/server";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
   title: "Top Openers",
@@ -20,29 +20,99 @@ export const metadata: Metadata = {
 };
 
 const PAGE_SIZE = 20;
+const FREE_PREVIEW_COUNT = 3;
 
 export default async function ExplorePage({
   searchParams,
 }: {
   searchParams: Promise<{ success?: string; page?: string }>;
 }) {
-  const { userId } = await auth();
-  if (!userId) redirect("/sign-in");
-
-  const resolvedParams = await searchParams;
+  const [{ userId }, resolvedParams] = await Promise.all([
+    auth(),
+    searchParams,
+  ]);
   const showSuccessBanner = resolvedParams.success === "true";
 
-  const { data: user } = await supabaseServer
-    .from("users")
-    .select("is_premium")
-    .eq("id", userId)
-    .single();
+  let isPremium = false;
+  if (userId) {
+    const { data: user } = await supabaseServer
+      .from("users")
+      .select("is_premium")
+      .eq("id", userId)
+      .maybeSingle();
+    isPremium = Boolean(user?.is_premium);
+  }
 
-  if (!user?.is_premium) {
-    if (showSuccessBanner) {
-      return <ExploreUnlockPending />;
+  if (userId && !isPremium && showSuccessBanner) {
+    return <ExploreUnlockPending />;
+  }
+
+  // Non-premium & guest showcase: 3 live sample openers + blurred paywall
+  if (!isPremium) {
+    const [{ data: previewRows }, { count: totalPublicCount }] =
+      await Promise.all([
+        supabaseServer
+          .from("openers")
+          .select("*")
+          .eq("is_public", true)
+          .gte("score", MIN_PUBLIC_SCORE)
+          .order("bookmark_count", { ascending: false })
+          .order("score", { ascending: false })
+          .order("created_at", { ascending: false })
+          .limit(FREE_PREVIEW_COUNT),
+        supabaseServer
+          .from("openers")
+          .select("id", { count: "exact", head: true })
+          .eq("is_public", true)
+          .gte("score", MIN_PUBLIC_SCORE),
+      ]);
+
+    const previewOpeners = (previewRows ?? []) as OpenerType[];
+    const savedSet = new Set<string>();
+
+    if (userId && previewOpeners.length > 0) {
+      const { data: savedRows } = await supabaseServer
+        .from("saved_openers")
+        .select("opener_id")
+        .eq("user_id", userId)
+        .in(
+          "opener_id",
+          previewOpeners.map((o) => o.id)
+        );
+
+      for (const row of savedRows ?? []) {
+        savedSet.add(row.opener_id);
+      }
     }
-    redirect("/pricing");
+
+    return (
+      <div className="w-full">
+        <PageHeader
+          title={
+            <span className="inline-flex items-center gap-2.5">
+              Top Openers
+              <FlameIcon size={28} className="text-accent-flame" />
+            </span>
+          }
+          subtitle={`Preview ${FREE_PREVIEW_COUNT} high-reply openers rated ${MIN_PUBLIC_SCORE}/10+ below, or unlock the full vault forever for a one-time $4.99.`}
+        />
+
+        {previewOpeners.length > 0 && (
+          <div className="flex flex-col gap-4">
+            {previewOpeners.map((opener) => (
+              <TopOpener
+                key={opener.id}
+                opener={opener}
+                currentUserId={userId}
+                initialSaved={savedSet.has(opener.id)}
+              />
+            ))}
+          </div>
+        )}
+
+        <ExplorePaywallCard totalCount={totalPublicCount ?? 0} />
+      </div>
+    );
   }
 
   const parsedPage = Number.parseInt(resolvedParams.page ?? "1", 10);
@@ -66,7 +136,7 @@ export default async function ExplorePage({
   const openerIds = openers.map((opener) => opener.id);
   const savedSet = new Set<string>();
 
-  if (openerIds.length > 0) {
+  if (userId && openerIds.length > 0) {
     const { data: savedRows } = await supabaseServer
       .from("saved_openers")
       .select("opener_id")
@@ -86,7 +156,7 @@ export default async function ExplorePage({
           className="mb-6 rounded-2xl border border-score-strong-border bg-score-strong-soft px-4 py-3 text-left text-xs sm:text-sm"
         >
           <p className="font-semibold text-score-strong-text">
-            Access unlocked — welcome to Top Openers!
+            Access unlocked. Welcome to Top Openers!
           </p>
           <p className="text-xs text-text-secondary mt-0.5">
             Your lifetime access is now active. Browse and bookmark your
@@ -116,7 +186,7 @@ export default async function ExplorePage({
           <p className="text-text-secondary text-sm mb-6">
             {page > 1
               ? "Head back to see earlier top-rated openers."
-              : "Be the first — rate an opener and share it with others."}
+              : "Be the first: rate an opener and share it with others."}
           </p>
           <div className="flex items-center justify-center gap-3">
             {page > 1 && (

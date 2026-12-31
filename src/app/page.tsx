@@ -6,6 +6,10 @@ import {
   SITE_HOME_TITLE,
   buildPublicPageMetadata,
 } from "@/lib/site";
+import {
+  formatOpenersRatedMilestone,
+  getOpenersRatedCount,
+} from "@/lib/site-stats";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = buildPublicPageMetadata({
@@ -15,8 +19,12 @@ export const metadata: Metadata = buildPublicPageMetadata({
   absoluteTitle: true,
 });
 
-export default function Home() {
-  const jsonLd = buildHomeJsonLd();
+export default async function Home() {
+  const [jsonLd, openersRatedCount] = await Promise.all([
+    Promise.resolve(buildHomeJsonLd()),
+    getOpenersRatedCount(),
+  ]);
+  const ratedMilestone = formatOpenersRatedMilestone(openersRatedCount);
 
   return (
     <>
@@ -24,7 +32,7 @@ export default function Home() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
-      <HomeClient />
+      <HomeClient ratedMilestone={ratedMilestone} />
       <HomeSeoSection />
     </>
   );

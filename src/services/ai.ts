@@ -1,14 +1,19 @@
 import { SITE_NAME, getSiteUrl } from "@/lib/site";
 import {
   type ParsedRateResult,
+  parseGenerateResult,
   parseImproveResult,
   parseRateResult,
   sanitizeOpenerDashes,
 } from "@/lib/validation";
-import { buildImproveSystemPrompt } from "@/prompts/improve";
+import {
+  buildGenerateSystemPrompt,
+  buildImproveSystemPrompt,
+} from "@/prompts/improve";
 import { buildRateSystemPrompt, readRuntimeEnv } from "@/prompts/rate";
 import type {
   DatingApp,
+  GenerateResponse,
   ImproveResponse,
   RatingMode,
   ScreenshotPayload,
@@ -55,6 +60,13 @@ export type ImproveOpenerParams = {
   feedback: string;
   app?: DatingApp;
   screenshots?: ScreenshotPayload[];
+  env?: AiEnv;
+  fetchImpl?: typeof fetch;
+};
+
+export type GenerateOpenersParams = {
+  app?: DatingApp;
+  screenshots: ScreenshotPayload[];
   env?: AiEnv;
   fetchImpl?: typeof fetch;
 };
@@ -183,6 +195,27 @@ const RATE_RESPONSE_SCHEMA = {
     feedback: { type: "STRING" },
   },
   required: ["score", "verdict", "feedback"],
+};
+
+const GENERATE_RESPONSE_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    invalidScreenshot: { type: "BOOLEAN" },
+    feedback: { type: "STRING" },
+    variants: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          text: { type: "STRING" },
+          score: { type: "INTEGER" },
+          feedback: { type: "STRING" },
+        },
+        required: ["text", "score", "feedback"],
+      },
+    },
+  },
+  required: ["invalidScreenshot", "variants"],
 };
 
 const IMPROVE_RESPONSE_SCHEMA = {
@@ -453,10 +486,15 @@ export async function rateOpenerWithAI(
     hasScreenshots,
   });
 
+  const userText =
+    useMultimodal && hasScreenshots
+      ? `First check whether the attached image(s) actually show a dating app profile, match photo, or dating bio/prompt (if the image is an unrelated website, desktop screen, meme, or random non-profile image, return score 0 and verdict "Invalid Screenshot"). Otherwise rate this dating app opener:\n${opener}`
+      : `Rate this dating app opener:\n${opener}`;
+
   const rawContent = await requestChatCompletion({
     useMultimodal,
     systemPrompt,
-    userText: `Rate this dating app opener:\n${opener}`,
+    userText,
     screenshots: useMultimodal ? screenshots : undefined,
     responseSchema: RATE_RESPONSE_SCHEMA,
     env,
@@ -499,4 +537,42 @@ export async function improveOpenerWithAI(
   });
 
   return parseImproveResult(rawContent);
+}
+
+/**
+ * Generates 3 ready-to-send openers directly from match profile screenshots without requiring a text draft.
+ */
+export async function generateOpenersWithAI(
+  params: GenerateOpenersParams
+): Promise<GenerateResponse> {
+  if (isAiMockEnabled(params.env)) {
+    const mocked = buildMockImproveResult({
+      opener: "",
+      feedback: "",
+      app: params.app,
+      screenshots: params.screenshots,
+      env: params.env,
+    });
+    return {
+      invalidScreenshot: false,
+      variants: mocked.variants,
+      items: mocked.items ?? [],
+    };
+  }
+
+  const { app, screenshots, env, fetchImpl } = params;
+  const systemPrompt = buildGenerateSystemPrompt({ app });
+  const userText = `First check whether the attached screenshot(s) depict a real dating app profile, match photo, or dating bio/prompt. If valid, generate 3 distinct, high-reply opening messages tailored to concrete visual and text hooks in these screenshot(s)${app ? ` for ${app}` : ""}.`;
+
+  const rawContent = await requestChatCompletion({
+    useMultimodal: true,
+    systemPrompt,
+    userText,
+    screenshots,
+    responseSchema: GENERATE_RESPONSE_SCHEMA,
+    env,
+    fetchImpl,
+  });
+
+  return parseGenerateResult(rawContent);
 }

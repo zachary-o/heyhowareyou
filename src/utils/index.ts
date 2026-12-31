@@ -1,7 +1,7 @@
 export type ScoreTierInfo = {
   tier: "weak" | "average" | "strong";
-  label: "Weak" | "Average" | "Strong";
-  pillLabel: "Weak Opener" | "Average Opener" | "Strong Opener";
+  label: "Invalid" | "Weak" | "Average" | "Strong";
+  pillLabel: "Invalid Input" | "Weak Opener" | "Average Opener" | "Strong Opener";
   color: string;
   softBg: string;
   softBorder: string;
@@ -9,6 +9,18 @@ export type ScoreTierInfo = {
 };
 
 export const getScoreTier = (score: number): ScoreTierInfo => {
+  if (score <= 0) {
+    return {
+      tier: "weak",
+      label: "Invalid",
+      pillLabel: "Invalid Input",
+      color: "var(--score-weak)",
+      softBg: "var(--score-weak-soft)",
+      softBorder: "var(--score-weak-border)",
+      softText: "var(--score-weak-text)",
+    };
+  }
+
   if (score <= 3) {
     return {
       tier: "weak",

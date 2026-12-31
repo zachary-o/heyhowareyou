@@ -106,8 +106,9 @@ export default function BuyFlamesModal({
             <FlameIcon size={18} className="text-accent-flame" />
           </DialogTitle>
           <DialogDescription className="text-text-secondary text-xs mt-1 leading-relaxed">
-            Use Flames for full context ratings and AI rewrites. One-time
-            purchase — no subscription, and Flames never expire.
+            Use Flames for screenshot checks, opener generation, and AI
+            rewrites. One-time purchase: no subscription, and Flames never
+            expire.
           </DialogDescription>
         </div>
 

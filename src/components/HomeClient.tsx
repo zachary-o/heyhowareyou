@@ -4,22 +4,26 @@ import {
   ALLOWED_IMAGE_MIMES,
   DATING_APPS,
   FULL_CONTEXT_COST,
+  HOME_HERO_HEADING,
+  HOME_HERO_VARIANT,
   IMPROVE_COST,
+  INITIAL_CREDITS,
   MAX_OPENER_LENGTH,
   MAX_SCREENSHOTS,
   MIN_PUBLIC_SCORE,
 } from "@/consts";
+import { trackEvent } from "@/lib/analytics";
 import {
   getLatestKnownCredits,
   subscribeCredits,
   syncCreditsFromServer,
 } from "@/lib/credits-events";
-import { trackEvent } from "@/lib/analytics";
 import { compressImageFiles } from "@/lib/image-compression";
-import { SITE_NAME } from "@/lib/site";
+import { shareOrDownloadScoreCard } from "@/lib/share-card";
 import { cn } from "@/lib/utils";
 import type {
   DatingApp,
+  GenerateResponse,
   ImprovedVariantItem,
   ImproveResponse,
   RateResponse,
@@ -29,7 +33,7 @@ import type {
 } from "@/types";
 import { getScoreTier } from "@/utils";
 import { SignInButton, useAuth, useUser } from "@clerk/nextjs";
-import { Bookmark, Check, Sparkles, X } from "lucide-react";
+import { Bookmark, Check, Lock, Share2, Sparkles, X } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -57,7 +61,89 @@ export type HomeClientProps = {
   heading?: string;
   subtitle?: string;
   badgeText?: string;
+  ratedMilestone?: string | null;
 };
+
+type SampleOpenerChip = {
+  label: string;
+  text: string;
+};
+
+const PENDING_DRAFT_STORAGE_KEY = "cmo_pending_draft";
+
+const LOCKED_REWRITE_TEASER_SLOTS = [
+  {
+    angle: "Playful tease",
+    score: 9,
+    placeholder:
+      "Sharp role-reversal hook tailored directly to your draft and match context.",
+  },
+  {
+    angle: "Low-friction A/B bet",
+    score: 8,
+    placeholder:
+      "Effortless four-word choice that skips small talk and sparks fast banter.",
+  },
+  {
+    angle: "Confident invite",
+    score: 9,
+    placeholder:
+      "Warm, self-aware line with natural romantic tension and zero clichés.",
+  },
+] as const;
+
+const SAMPLE_OPENERS_BY_APP: Record<
+  "default" | "Tinder" | "Hinge" | "Bumble",
+  readonly [SampleOpenerChip, SampleOpenerChip]
+> = {
+  default: [
+    {
+      label: "Weak: “Hey, how’s your weekend?”",
+      text: "Hey! How's your weekend going?",
+    },
+    {
+      label: "Playful: “Guess your coffee order…”",
+      text: "if I guess your go-to coffee order on the first try, first round is on you",
+    },
+  ],
+  Tinder: [
+    {
+      label: "Weak: “Hey gorgeous, no bio?”",
+      text: "Hey gorgeous, no bio? Guess you're a mystery",
+    },
+    {
+      label: "Playful: “Midnight street tacos or…”",
+      text: "Serious tie-breaker before we go any further: midnight street taco stand or sit-down margs?",
+    },
+  ],
+  Hinge: [
+    {
+      label: "Weak: “Which one is the lie?”",
+      text: "Haha no way, which one is the lie?",
+    },
+    {
+      label: "Bold: “Complicate each other’s lives…”",
+      text: "I think it's time we complicated each other's lives",
+    },
+  ],
+  Bumble: [
+    {
+      label: "Weak: “Glad we matched! How’s…”",
+      text: "Hey there, glad we matched! How's your week treating you?",
+    },
+    {
+      label: "Playful: “Spontaneous or calendar…”",
+      text: "Quick vibe check: spontaneous last-minute plans or calendar invite three days ahead?",
+    },
+  ],
+};
+
+function getSampleOpeners(app?: DatingApp): readonly [SampleOpenerChip, SampleOpenerChip] {
+  if (app === "Tinder" || app === "Hinge" || app === "Bumble") {
+    return SAMPLE_OPENERS_BY_APP[app];
+  }
+  return SAMPLE_OPENERS_BY_APP.default;
+}
 
 const noopSubscribe = () => () => {};
 
@@ -90,6 +176,25 @@ async function readJsonSafe<T>(
   }
 }
 
+function isRestorableResult(value: unknown): value is Result {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.score === "number" &&
+    typeof candidate.verdict === "string" &&
+    typeof candidate.feedback === "string" &&
+    (candidate.ratingToken === undefined ||
+      typeof candidate.ratingToken === "string") &&
+    (candidate.source === undefined ||
+      candidate.source === "user" ||
+      candidate.source === "ai") &&
+    (candidate.hasScreenshots === undefined ||
+      typeof candidate.hasScreenshots === "boolean") &&
+    (candidate.canPublish === undefined ||
+      typeof candidate.canPublish === "boolean")
+  );
+}
+
 const FIELD_LABEL_CLASS =
   "text-[11px] font-semibold uppercase tracking-widest text-text-muted";
 
@@ -98,8 +203,10 @@ export default function HomeClient({
   heading,
   subtitle,
   badgeText,
+  ratedMilestone,
 }: HomeClientProps = {}) {
   const [opener, setOpener] = useState("");
+  const [usedSample, setUsedSample] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -107,6 +214,9 @@ export default function HomeClient({
   const [sharing, setSharing] = useState(false);
   const [shared, setShared] = useState(false);
   const [improving, setImproving] = useState(false);
+  const [generatingFromShots, setGeneratingFromShots] = useState(false);
+  const [generatedOnly, setGeneratedOnly] = useState(false);
+  const [exportingCard, setExportingCard] = useState(false);
   const [improvedVariants, setImprovedVariants] = useState<
     ImprovedVariantItem[] | null
   >(null);
@@ -157,6 +267,27 @@ export default function HomeClient({
 
   const activeApp: DatingApp | undefined =
     defaultApp ?? (mode === "full" ? selectedApp || undefined : undefined);
+  const heroVariant = heading
+    ? `app_${(defaultApp ?? "custom").toLowerCase()}`
+    : HOME_HERO_VARIANT;
+  const sampleOpeners = getSampleOpeners(activeApp);
+
+  const persistDraftForSignIn = useCallback(() => {
+    try {
+      window.sessionStorage.setItem(
+        PENDING_DRAFT_STORAGE_KEY,
+        JSON.stringify({
+          pathname: window.location.pathname,
+          opener,
+          mode,
+          selectedApp,
+          result,
+        })
+      );
+    } catch {
+      // Ignore storage errors in restricted browsing contexts.
+    }
+  }, [opener, mode, selectedApp, result]);
 
   const revokeAllPreviewUrls = useCallback(() => {
     for (const url of activePreviewUrlsRef.current) {
@@ -173,8 +304,77 @@ export default function HomeClient({
   );
 
   useEffect(() => {
+    try {
+      const rawDraft = window.sessionStorage.getItem(PENDING_DRAFT_STORAGE_KEY);
+      if (rawDraft) {
+        window.sessionStorage.removeItem(PENDING_DRAFT_STORAGE_KEY);
+        const parsed = JSON.parse(rawDraft) as {
+          pathname?: unknown;
+          opener?: unknown;
+          mode?: unknown;
+          selectedApp?: unknown;
+          result?: unknown;
+        };
+        const samePage =
+          typeof parsed.pathname !== "string" ||
+          parsed.pathname === window.location.pathname;
+        if (samePage) {
+          if (typeof parsed.opener === "string" && parsed.opener.length > 0) {
+            setOpener(parsed.opener.slice(0, MAX_OPENER_LENGTH));
+          }
+          if (parsed.mode === "basic" || parsed.mode === "full") {
+            setMode(parsed.mode);
+          }
+          if (
+            typeof parsed.selectedApp === "string" &&
+            DATING_APPS.includes(parsed.selectedApp as DatingApp)
+          ) {
+            setSelectedApp(parsed.selectedApp as DatingApp);
+          }
+          if (isRestorableResult(parsed.result)) {
+            setResult(parsed.result);
+          }
+        }
+      }
+    } catch {
+      // Ignore malformed or inaccessible sessionStorage drafts.
+    }
     textareaRef.current?.focus();
   }, []);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+
+    try {
+      if (isSignedIn) {
+        window.sessionStorage.removeItem(PENDING_DRAFT_STORAGE_KEY);
+        return;
+      }
+
+      const hasGuestState =
+        opener.length > 0 ||
+        result !== null ||
+        mode === "full" ||
+        selectedApp !== (defaultApp ?? "");
+
+      if (hasGuestState) {
+        window.sessionStorage.setItem(
+          PENDING_DRAFT_STORAGE_KEY,
+          JSON.stringify({
+            pathname: window.location.pathname,
+            opener,
+            mode,
+            selectedApp,
+            result,
+          })
+        );
+      } else {
+        window.sessionStorage.removeItem(PENDING_DRAFT_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage errors in restricted browsing contexts.
+    }
+  }, [isLoaded, isSignedIn, opener, mode, selectedApp, result, defaultApp]);
 
   useEffect(() => {
     return () => {
@@ -281,6 +481,7 @@ export default function HomeClient({
     setError("");
     setInsufficientCredits(false);
     setResult(null);
+    setGeneratedOnly(false);
     setSaved(false);
     setShared(false);
     setImprovedVariants(null);
@@ -296,6 +497,8 @@ export default function HomeClient({
           app: activeApp,
           screenshot_count: mode === "full" ? compressedScreenshots.length : 0,
           is_signed_in: Boolean(isSignedIn),
+          hero_variant: heroVariant,
+          used_sample: usedSample,
         },
         user?.id
       );
@@ -330,7 +533,7 @@ export default function HomeClient({
         if (res.status === 429) {
           const message =
             data.error ||
-            "Too many requests — try again in a few minutes or sign in.";
+            "Too many requests. Try again in a few minutes or sign in.";
           setError(message);
           toast.error(message);
           return;
@@ -366,7 +569,11 @@ export default function HomeClient({
         hasScreenshots: resolvedHasScreenshots,
         canPublish: resolvedCanPublish,
       });
-      trackEvent("rate_completed", { mode, score: data.score }, user?.id);
+      trackEvent(
+        "rate_completed",
+        { mode, score: data.score, hero_variant: heroVariant },
+        user?.id
+      );
 
       if (mode === "full") {
         void fetchCredits();
@@ -487,6 +694,141 @@ export default function HomeClient({
     }
   };
 
+  const handleGenerateFromScreenshots = async () => {
+    if (
+      mode !== "full" ||
+      compressedScreenshots.length === 0 ||
+      generatingFromShots ||
+      loading ||
+      compressing
+    ) {
+      return;
+    }
+
+    setGeneratingFromShots(true);
+    setError("");
+    setInsufficientCredits(false);
+    setResult(null);
+    setGeneratedOnly(false);
+    setImprovedVariants(null);
+    setSavingVariants({});
+    setSavedVariants({});
+    savedOpenerRef.current = null;
+
+    try {
+      trackEvent(
+        "generate_submitted",
+        {
+          app: activeApp,
+          screenshot_count: compressedScreenshots.length,
+          hero_variant: heroVariant,
+        },
+        user?.id
+      );
+
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          app: activeApp,
+          screenshots: compressedScreenshots,
+        }),
+      });
+
+      const data = await readJsonSafe<GenerateResponse>(res);
+      if (!res.ok) {
+        if (res.status === 402) {
+          const message =
+            data.error || "Not enough Flames. Buy more Flames to continue.";
+          setInsufficientCredits(true);
+          setError(message);
+          toast.error(message);
+          setBuyModalOpen(true);
+          return;
+        }
+        if (res.status === 429) {
+          const message =
+            data.error ||
+            "Too many requests. Try again in a few minutes or sign in.";
+          setError(message);
+          toast.error(message);
+          return;
+        }
+        throw new Error(data.error || "Failed to generate openers.");
+      }
+
+      void fetchCredits();
+
+      if (data.invalidScreenshot) {
+        setResult({
+          score: 0,
+          verdict: "Invalid Screenshot",
+          feedback:
+            data.feedback ||
+            "That image does not look like a dating profile screenshot. Attach a real screenshot of your match's profile, photos, or bio.",
+          source: "user",
+          hasScreenshots: false,
+          canPublish: false,
+        });
+        return;
+      }
+
+      const nextItems: ImprovedVariantItem[] =
+        Array.isArray(data.items) && data.items.length > 0
+          ? data.items
+          : Array.isArray(data.variants)
+            ? data.variants.map((text) => ({
+                text,
+                score: 9,
+                feedback:
+                  "Tailored directly from visual and text hooks in their profile screenshots.",
+              }))
+            : [];
+
+      if (nextItems.length === 0) {
+        throw new Error("No openers were generated.");
+      }
+
+      setGeneratedOnly(true);
+      setImprovedVariants(nextItems);
+    } catch (e: unknown) {
+      const message =
+        e instanceof Error ? e.message : "Failed to generate openers.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setGeneratingFromShots(false);
+    }
+  };
+
+  const handleShareScoreCard = async () => {
+    if (!result || result.score <= 0 || exportingCard) return;
+    setExportingCard(true);
+    try {
+      const outcome = await shareOrDownloadScoreCard({
+        opener,
+        score: result.score,
+        verdict: result.verdict,
+        feedback: result.feedback,
+      });
+      trackEvent(
+        "score_shared",
+        { score: result.score, outcome, hero_variant: heroVariant },
+        user?.id
+      );
+      if (outcome === "downloaded") {
+        toast.success("Score card downloaded");
+      }
+    } catch (e: unknown) {
+      if (e instanceof Error && e.name === "AbortError") {
+        return;
+      }
+      toast.error("Could not export score card.");
+    } finally {
+      setExportingCard(false);
+    }
+  };
+
   const handleImprove = async () => {
     if (!result || improving) return;
     setImproving(true);
@@ -500,6 +842,7 @@ export default function HomeClient({
           mode,
           app: activeApp,
           screenshot_count: mode === "full" ? compressedScreenshots.length : 0,
+          hero_variant: heroVariant,
         },
         user?.id
       );
@@ -532,7 +875,7 @@ export default function HomeClient({
         if (res.status === 429) {
           const message =
             data.error ||
-            "Too many requests — try again in a few minutes or sign in.";
+            "Too many requests. Try again in a few minutes or sign in.";
           setError(message);
           toast.error(message);
           return;
@@ -618,19 +961,77 @@ export default function HomeClient({
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+      if (mode === "full" && !isSignedIn) return;
+      if (
+        mode === "full" &&
+        !opener.trim() &&
+        compressedScreenshots.length > 0
+      ) {
+        void handleGenerateFromScreenshots();
+        return;
+      }
       void handleSubmit();
     }
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setOpener(e.target.value);
+    if (usedSample) {
+      setUsedSample(false);
+    }
+  };
+
+  const handleSelectSample = (sampleText: string) => {
+    setOpener(sampleText);
+    setUsedSample(true);
+    setError("");
+    textareaRef.current?.focus();
+  };
+
+  const switchToScreenshotsWithDraft = () => {
+    savedOpenerRef.current = null;
+    setResult(null);
+    setGeneratedOnly(false);
+    setSaved(false);
+    setShared(false);
+    setImprovedVariants(null);
+    setSavingVariants({});
+    setSavedVariants({});
+    setError("");
+    setInsufficientCredits(false);
+    setMode("full");
+    setTimeout(() => fileInputRef.current?.focus(), 100);
+  };
+
+  const replaceScreenshotsAndRetry = () => {
+    revokeAllPreviewUrls();
+    savedOpenerRef.current = null;
+    setResult(null);
+    setGeneratedOnly(false);
+    setSaved(false);
+    setShared(false);
+    setImprovedVariants(null);
+    setSavingVariants({});
+    setSavedVariants({});
+    setError("");
+    setInsufficientCredits(false);
+    setCompressedScreenshots([]);
+    setScreenshotPreviews([]);
+    setTimeout(() => fileInputRef.current?.click(), 100);
   };
 
   const reset = () => {
     revokeAllPreviewUrls();
+    try {
+      window.sessionStorage.removeItem(PENDING_DRAFT_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors in restricted browsing contexts.
+    }
     savedOpenerRef.current = null;
     setResult(null);
+    setGeneratedOnly(false);
     setOpener("");
+    setUsedSample(false);
     setSaved(false);
     setShared(false);
     setImprovedVariants(null);
@@ -655,6 +1056,16 @@ export default function HomeClient({
     credits === null || credits >= FULL_CONTEXT_COST;
   const hasEnoughCreditsForImprove =
     credits === null || credits >= IMPROVE_COST;
+  const canGenerateFromScreenshotsOnly =
+    mode === "full" &&
+    Boolean(isSignedIn) &&
+    !opener.trim() &&
+    compressedScreenshots.length > 0;
+  const showGeneratedOnlyView =
+    generatedOnly &&
+    result === null &&
+    improvedVariants !== null &&
+    improvedVariants.length > 0;
 
   const modeTabClass = (active: boolean) =>
     cn(
@@ -674,7 +1085,7 @@ export default function HomeClient({
           <div>
             <p className="font-semibold text-score-strong-text inline-flex items-center gap-1.5">
               <Check size={14} aria-hidden="true" />
-              Purchase confirmed — thank you!
+              Purchase confirmed, thank you!
             </p>
             {updatingCredits && (
               <p className="text-xs text-text-secondary mt-0.5">
@@ -694,25 +1105,32 @@ export default function HomeClient({
       )}
 
       <PageHeader
-        title={heading ?? SITE_NAME}
+        title={heading ?? HOME_HERO_HEADING}
         subtitle={
           subtitle ?? (
             <>
-              Most Tinder, Hinge, and Bumble matches die on the first message —
-              generic lines like &ldquo;Hey, how are you&rdquo; get buried in
-              seconds. Paste your draft opener (and optional profile
-              screenshots) for an instant 1–10 score, honest critique, and
-              sharper rewrites before you hit send.
+              Scored and rewritten using{" "}
+              <strong className="font-semibold text-text-primary">
+                proven high-reply openers
+              </strong>{" "}
+              and{" "}
+              <strong className="font-semibold text-text-primary">
+                behavioral dating research
+              </strong>
+              , not generic ChatGPT guesswork. Built for Tinder, Hinge, and
+              Bumble.
             </>
           )
         }
       >
-        <div className="mt-5 flex justify-center">
-          <div className="gemini-pill inline-flex items-center justify-center gap-2.5 px-4 py-1.5 rounded-full text-center text-xs sm:text-[13px] font-bold text-text-primary">
+        <div className="mt-4 flex justify-start">
+          <div className="gemini-pill inline-flex items-center justify-start gap-2.5 px-3.5 py-1.5 rounded-full text-left text-xs sm:text-[13px] font-bold text-text-primary">
             <span className="w-2 h-2 rounded-full bg-score-strong ring-2 ring-white/80 animate-pulse shrink-0" />
             <span>
               {badgeText ??
-                "Calibrated on real dating app openers that actually get replies"}
+                (ratedMilestone
+                  ? `${ratedMilestone} openers scored · Proven high-reply data & behavioral science`
+                  : "Backed by proven high-reply openers & behavioral science · Free instant check")}
             </span>
           </div>
         </div>
@@ -721,7 +1139,147 @@ export default function HomeClient({
       {/* Card */}
       <div className="w-full">
         <div className="rounded-2xl border border-border-subtle bg-bg-surface overflow-hidden shadow-[0_10px_26px_-16px_rgba(42,23,20,0.18)]">
-          {!result ? (
+          {showGeneratedOnlyView && improvedVariants ? (
+            <div className="p-4 sm:p-6 space-y-4">
+              <div className="space-y-1">
+                <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-accent-flame">
+                  <Sparkles size={13} aria-hidden="true" />
+                  Tailored from their profile screenshots
+                </p>
+                <p className="text-xs text-text-secondary">
+                  3 ready-to-send angles built from concrete visual and bio
+                  hooks{activeApp ? ` for ${activeApp}` : ""}.
+                </p>
+              </div>
+
+              <div className="space-y-2.5">
+                {improvedVariants.map((item, index) => {
+                  const isVariantSaving = Boolean(savingVariants[index]);
+                  const isVariantSaved = Boolean(savedVariants[index]);
+                  const tier = getScoreTier(item.score);
+
+                  return (
+                    <div
+                      key={`${index}-${item.text}`}
+                      className="rounded-xl border border-accent-flame-border bg-accent-flame-soft px-4 py-3"
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-bold uppercase tracking-widest text-accent-flame">
+                            Option {index + 1}
+                          </span>
+                          <span
+                            className="px-2 py-0.5 rounded-full text-[11px] font-bold border"
+                            style={{
+                              backgroundColor: tier.softBg,
+                              borderColor: tier.softBorder,
+                              color: tier.softText,
+                            }}
+                          >
+                            {item.score}/10
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                          {item.ratingToken && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleSaveVariant(index, item)
+                              }
+                              disabled={isVariantSaving || isVariantSaved}
+                              aria-label={
+                                isVariantSaved
+                                  ? `Option ${index + 1} saved to AI tab in My Openers`
+                                    : `Save option ${index + 1} to AI tab in My Openers`
+                              }
+                              className={cn(
+                                "inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg border transition-colors cursor-pointer disabled:cursor-default",
+                                isVariantSaved
+                                  ? "bg-score-strong-soft border-score-strong-border text-score-strong-text"
+                                  : "bg-bg-surface border-border-subtle text-text-primary hover:bg-bg-subtle hover:border-[#cbb69d] disabled:opacity-50"
+                              )}
+                            >
+                              {isVariantSaving ? (
+                                <>
+                                  <span className="w-3 h-3 border-2 border-current/30 border-t-current rounded-full animate-spin" />
+                                  <span>Saving...</span>
+                                </>
+                              ) : isVariantSaved ? (
+                                <>
+                                  <Check size={13} aria-hidden="true" />
+                                  <span>Saved</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Bookmark size={13} aria-hidden="true" />
+                                  <span>Save</span>
+                                </>
+                              )}
+                            </button>
+                          )}
+                          <CopyToClipboard text={item.text} />
+                        </div>
+                      </div>
+                      <p className="text-text-primary text-base leading-relaxed">
+                        {item.text}
+                      </p>
+                      {item.feedback && (
+                        <p className="mt-1.5 text-xs text-text-secondary leading-relaxed">
+                          {item.feedback}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {hasEnoughCreditsForFull ? (
+                <Button
+                  type="button"
+                  variant="flame"
+                  size="lg"
+                  className="w-full"
+                  onClick={() => void handleGenerateFromScreenshots()}
+                  disabled={generatingFromShots}
+                >
+                  {generatingFromShots ? (
+                    <>
+                      <span className="w-3.5 h-3.5 border-2 border-bg-surface/40 border-t-bg-surface rounded-full animate-spin" />
+                      Generating fresh angles...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={15} aria-hidden="true" />
+                      Generate 3 fresh angles · {FULL_CONTEXT_COST}
+                      <FlameIcon size={14} />
+                    </>
+                  )}
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="flame"
+                  size="lg"
+                  className="w-full"
+                  onClick={() => setBuyModalOpen(true)}
+                >
+                  <FlameIcon size={15} />
+                  Buy Flames for more openers
+                </Button>
+              )}
+
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                className="w-full"
+                onClick={reset}
+              >
+                Try another profile or opener
+              </Button>
+            </div>
+          ) : !result ? (
             <>
               {/* Mode toggle */}
               <div className="p-3 sm:p-4 pb-0">
@@ -737,39 +1295,23 @@ export default function HomeClient({
                     onClick={() => setMode("basic")}
                     className={modeTabClass(mode === "basic")}
                   >
-                    Basic rating
+                    Text check
                     <span className="text-text-muted font-medium">· Free</span>
                   </button>
 
-                  {isSignedIn ? (
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={mode === "full"}
-                      onClick={() => setMode("full")}
-                      className={modeTabClass(mode === "full")}
-                    >
-                      Full context
-                      <span className="inline-flex items-center gap-1 text-accent-flame font-bold">
-                        · {FULL_CONTEXT_COST}
-                        <FlameIcon size={12} />
-                      </span>
-                    </button>
-                  ) : (
-                    <SignInButton mode="modal">
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={false}
-                        className={modeTabClass(false)}
-                      >
-                        Full context
-                        <span className="inline-flex items-center gap-1 text-accent-flame font-bold">
-                          · Sign in
-                        </span>
-                      </button>
-                    </SignInButton>
-                  )}
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === "full"}
+                    onClick={() => setMode("full")}
+                    className={modeTabClass(mode === "full")}
+                  >
+                    With screenshots
+                    <span className="inline-flex items-center gap-1 text-accent-flame font-bold">
+                      · {FULL_CONTEXT_COST}
+                      <FlameIcon size={12} />
+                    </span>
+                  </button>
                 </div>
               </div>
 
@@ -816,73 +1358,111 @@ export default function HomeClient({
                         (optional, up to {MAX_SCREENSHOTS})
                       </span>
                     </p>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept={ALLOWED_IMAGE_MIMES.join(",")}
-                      multiple
-                      className="hidden"
-                      onChange={handleScreenshots}
-                    />
 
-                    {screenshotPreviews.length === 0 ? (
-                      <button
-                        type="button"
-                        disabled={compressing}
-                        onClick={() => fileInputRef.current?.click()}
-                        className="w-full py-4 px-3 rounded-xl text-sm font-medium text-text-secondary border-[1.5px] border-dashed border-[#cbb69d] bg-bg-canvas hover:border-text-primary hover:text-text-primary transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-wait"
-                      >
-                        {compressing
-                          ? "Compressing..."
-                          : defaultApp
-                            ? `+ Upload their ${defaultApp} profile photos & bio`
-                            : "+ Upload their profile photos & bio"}
-                      </button>
-                    ) : (
-                      <div className="space-y-2">
-                        <div className="grid grid-cols-3 gap-2">
-                          {screenshotPreviews.map((preview, i) => (
-                            <div
-                              key={preview.url}
-                              className="relative aspect-square rounded-xl overflow-hidden border border-border-subtle bg-bg-subtle"
-                            >
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={preview.url}
-                                alt={`Profile screenshot ${i + 1}: ${preview.name}`}
-                                className="w-full h-full object-cover"
+                    {!isSignedIn ? (
+                      <SignInButton mode="modal">
+                        <button
+                          type="button"
+                          onClick={persistDraftForSignIn}
+                          className="w-full py-4 px-4 rounded-xl text-left border-[1.5px] border-dashed border-[#cbb69d] bg-bg-canvas hover:border-accent-flame hover:bg-accent-flame-soft/50 transition-colors cursor-pointer flex items-center justify-between gap-3"
+                        >
+                          <div className="space-y-0.5">
+                            <p className="text-sm font-semibold text-text-primary inline-flex items-center gap-1.5">
+                              <Lock
+                                size={14}
+                                aria-hidden="true"
+                                className="text-accent-flame shrink-0"
                               />
-                              <button
-                                type="button"
-                                aria-label="Remove screenshot"
-                                onClick={() => removeScreenshot(i)}
-                                className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full flex items-center justify-center bg-text-primary text-bg-surface cursor-pointer transition-colors hover:bg-[#3d231e]"
-                              >
-                                <X size={14} aria-hidden="true" />
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-
-                        {compressing && (
-                          <div className="flex items-center gap-2 text-xs text-text-secondary">
-                            <span className="w-3 h-3 border-2 border-border-subtle border-t-accent-flame rounded-full animate-spin" />
-                            Compressing...
+                              <span>
+                                {defaultApp
+                                  ? `Sign in to upload their ${defaultApp} profile photos & bio`
+                                  : "Sign in to upload their profile photos & bio"}
+                              </span>
+                            </p>
+                            <p className="text-xs text-text-secondary">
+                              Unlocks screenshot hooks +{" "}
+                              <strong className="text-text-primary">
+                                {INITIAL_CREDITS} free starter Flames
+                              </strong>{" "}
+                              (your draft text below stays saved).
+                            </p>
                           </div>
-                        )}
+                          <span className="shrink-0 text-xs font-bold text-accent-flame">
+                            Sign in →
+                          </span>
+                        </button>
+                      </SignInButton>
+                    ) : (
+                      <>
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept={ALLOWED_IMAGE_MIMES.join(",")}
+                          multiple
+                          className="hidden"
+                          onChange={handleScreenshots}
+                        />
 
-                        {screenshotPreviews.length < MAX_SCREENSHOTS && (
+                        {screenshotPreviews.length === 0 ? (
                           <button
                             type="button"
                             disabled={compressing}
                             onClick={() => fileInputRef.current?.click()}
-                            className="text-xs font-semibold text-accent-flame hover:text-accent-flame-hover transition-colors cursor-pointer disabled:opacity-50"
+                            className="w-full py-4 px-3 rounded-xl text-sm font-medium text-text-secondary border-[1.5px] border-dashed border-[#cbb69d] bg-bg-canvas hover:border-text-primary hover:text-text-primary transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-wait"
                           >
-                            + Add screenshot ({screenshotPreviews.length}/
-                            {MAX_SCREENSHOTS})
+                            {compressing
+                              ? "Compressing..."
+                              : defaultApp
+                                ? `+ Upload their ${defaultApp} profile photos & bio`
+                                : "+ Upload their profile photos & bio"}
                           </button>
+                        ) : (
+                          <div className="space-y-2">
+                            <div className="grid grid-cols-3 gap-2">
+                              {screenshotPreviews.map((preview, i) => (
+                                <div
+                                  key={preview.url}
+                                  className="relative aspect-square rounded-xl overflow-hidden border border-border-subtle bg-bg-subtle"
+                                >
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={preview.url}
+                                    alt={`Profile screenshot ${i + 1}: ${preview.name}`}
+                                    className="w-full h-full object-cover"
+                                  />
+                                  <button
+                                    type="button"
+                                    aria-label="Remove screenshot"
+                                    onClick={() => removeScreenshot(i)}
+                                    className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full flex items-center justify-center bg-text-primary text-bg-surface cursor-pointer transition-colors hover:bg-[#3d231e]"
+                                  >
+                                    <X size={14} aria-hidden="true" />
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+
+                            {compressing && (
+                              <div className="flex items-center gap-2 text-xs text-text-secondary">
+                                <span className="w-3 h-3 border-2 border-border-subtle border-t-accent-flame rounded-full animate-spin" />
+                                Compressing...
+                              </div>
+                            )}
+
+                            {screenshotPreviews.length < MAX_SCREENSHOTS && (
+                              <button
+                                type="button"
+                                disabled={compressing}
+                                onClick={() => fileInputRef.current?.click()}
+                                className="text-xs font-semibold text-accent-flame hover:text-accent-flame-hover transition-colors cursor-pointer disabled:opacity-50"
+                              >
+                                + Add screenshot ({screenshotPreviews.length}/
+                                {MAX_SCREENSHOTS})
+                              </button>
+                            )}
+                          </div>
                         )}
-                      </div>
+                      </>
                     )}
 
                     <p className="mt-2 text-[11px] text-text-muted leading-snug">
@@ -906,9 +1486,11 @@ export default function HomeClient({
                     onChange={handleChange}
                     onKeyDown={handleKeyDown}
                     placeholder={
-                      defaultApp
-                        ? `Type your ${defaultApp} opener here...`
-                        : "Type your opener here..."
+                      mode === "full" && isSignedIn && screenshotPreviews.length > 0
+                        ? "Optional: paste a draft to score, or leave blank to generate 3 openers from their screenshots..."
+                        : defaultApp
+                          ? `Paste your ${defaultApp} first message draft here...`
+                          : "Paste your first message draft here..."
                     }
                     rows={5}
                     maxLength={MAX_OPENER_LENGTH}
@@ -921,18 +1503,58 @@ export default function HomeClient({
                     </span>
                   </div>
                 </div>
+
+                {!opener.trim() && (
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-semibold text-text-muted mr-0.5">
+                      Try an example:
+                    </span>
+                    {sampleOpeners.map((sample) => (
+                      <button
+                        key={sample.label}
+                        type="button"
+                        onClick={() => handleSelectSample(sample.text)}
+                        className="px-2.5 py-1 rounded-lg border border-border-subtle bg-bg-canvas hover:bg-bg-subtle hover:border-[#cbb69d] text-xs font-medium text-text-secondary hover:text-text-primary transition-colors cursor-pointer text-left"
+                      >
+                        {sample.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              <div className="flex items-center justify-between gap-3 px-3 sm:px-4 pb-3 sm:pb-4">
-                {submitModifierKey ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 px-3 sm:px-4 pb-3 sm:pb-4">
+                {submitModifierKey && (isSignedIn || mode === "basic") ? (
                   <span className="text-xs text-text-muted hidden sm:[@media(hover:hover)_and_(pointer:fine)]:block">
                     {submitModifierKey} + Enter to submit
+                  </span>
+                ) : mode === "full" && !isSignedIn ? (
+                  <span className="text-xs text-text-secondary">
+                    New accounts get{" "}
+                    <strong className="text-text-primary">
+                      {INITIAL_CREDITS} free Flames
+                    </strong>
+                    , enough to run this check free.
                   </span>
                 ) : (
                   <span />
                 )}
 
-                {mode === "full" && !hasEnoughCreditsForFull ? (
+                {mode === "full" && !isSignedIn ? (
+                  <SignInButton mode="modal">
+                    <Button
+                      type="button"
+                      variant="flame"
+                      size="lg"
+                      className="ml-auto"
+                      onClick={persistDraftForSignIn}
+                      disabled={compressing}
+                    >
+                      Sign in &amp; check · {INITIAL_CREDITS} free
+                      <FlameIcon size={14} />
+                    </Button>
+                  </SignInButton>
+                ) : mode === "full" && !hasEnoughCreditsForFull ? (
                   <Button
                     type="button"
                     variant="flame"
@@ -942,6 +1564,28 @@ export default function HomeClient({
                   >
                     <FlameIcon size={15} />
                     Buy Flames
+                  </Button>
+                ) : canGenerateFromScreenshotsOnly ? (
+                  <Button
+                    type="button"
+                    variant="flame"
+                    size="lg"
+                    className="ml-auto"
+                    onClick={() => void handleGenerateFromScreenshots()}
+                    disabled={generatingFromShots || loading || compressing}
+                  >
+                    {generatingFromShots ? (
+                      <>
+                        <span className="w-3.5 h-3.5 border-2 border-bg-surface/40 border-t-bg-surface rounded-full animate-spin" />
+                        Crafting 3 openers...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles size={15} aria-hidden="true" />
+                        Generate 3 openers · {FULL_CONTEXT_COST}
+                        <FlameIcon size={14} />
+                      </>
+                    )}
                   </Button>
                 ) : (
                   <Button
@@ -959,11 +1603,11 @@ export default function HomeClient({
                       </>
                     ) : mode === "full" ? (
                       <>
-                        Check opener · {FULL_CONTEXT_COST}
+                        Check with screenshots · {FULL_CONTEXT_COST}
                         <FlameIcon size={14} />
                       </>
                     ) : (
-                      <>Check opener →</>
+                      <>Check my opener →</>
                     )}
                   </Button>
                 )}
@@ -988,6 +1632,23 @@ export default function HomeClient({
                 <p className="text-text-secondary text-sm leading-relaxed">
                   {result.feedback}
                 </p>
+                {mode === "basic" &&
+                  !improvedVariants &&
+                  result.score > 0 &&
+                  result.score < MIN_PUBLIC_SCORE && (
+                    <div className="mt-3 pt-2.5 border-t border-border-subtle flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="text-text-muted">
+                        Want hooks tied to their actual photos &amp; bio?
+                      </span>
+                      <button
+                        type="button"
+                        onClick={switchToScreenshotsWithDraft}
+                        className="font-semibold text-accent-flame hover:text-accent-flame-hover transition-colors cursor-pointer"
+                      >
+                        Add profile screenshots →
+                      </button>
+                    </div>
+                  )}
               </div>
 
               {/* Improving skeletons */}
@@ -1087,6 +1748,11 @@ export default function HomeClient({
                         <p className="text-text-primary text-base leading-relaxed">
                           {item.text}
                         </p>
+                        {item.feedback && (
+                          <p className="mt-1.5 text-xs text-text-secondary leading-relaxed">
+                            {item.feedback}
+                          </p>
+                        )}
                       </div>
                     );
                   })}
@@ -1094,19 +1760,59 @@ export default function HomeClient({
               )}
 
               {/* Improve button */}
-              {!improvedVariants &&
+              {result.score > 0 &&
+                !improvedVariants &&
                 (isSignedIn ? (
                   !hasEnoughCreditsForImprove ? (
-                    <Button
-                      type="button"
-                      variant="flame"
-                      size="lg"
-                      className="w-full"
-                      onClick={() => setBuyModalOpen(true)}
-                    >
-                      <FlameIcon size={15} />
-                      Buy Flames to improve
-                    </Button>
+                    <div className="rounded-xl border border-accent-flame-border bg-accent-flame-soft/65 p-3.5 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-accent-flame">
+                          <Lock size={12} aria-hidden="true" />
+                          3 tailored rewrites ready to unlock
+                        </p>
+                        <span className="text-[11px] font-semibold text-text-secondary">
+                          8–9/10 calibrated
+                        </span>
+                      </div>
+
+                      <div
+                        aria-hidden="true"
+                        className="space-y-1.5 select-none pointer-events-none"
+                      >
+                        {LOCKED_REWRITE_TEASER_SLOTS.map((slot, idx) => (
+                          <div
+                            key={slot.angle}
+                            className="rounded-lg border border-accent-flame-border/70 bg-bg-surface/90 px-3 py-2 flex items-center justify-between gap-3"
+                          >
+                            <div className="min-w-0">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-accent-flame mr-2">
+                                Option {idx + 1} · {slot.angle}
+                              </span>
+                              <p className="text-xs text-text-primary truncate blur-[4.5px]">
+                                {slot.placeholder}
+                              </p>
+                            </div>
+                            <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-score-strong-soft border border-score-strong-border text-score-strong-text">
+                              {slot.score}/10
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+
+                      <Button
+                        type="button"
+                        variant="flame"
+                        size="lg"
+                        className="w-full"
+                        onClick={() => setBuyModalOpen(true)}
+                      >
+                        <FlameIcon size={15} />
+                        Unlock 3 rewrites · Get Flames from $3.99
+                      </Button>
+                      <p className="text-center text-[11px] text-text-secondary">
+                        One-time pack · No subscription · Flames never expire
+                      </p>
+                    </div>
                   ) : (
                     <Button
                       type="button"
@@ -1119,30 +1825,40 @@ export default function HomeClient({
                       {improving ? (
                         <>
                           <span className="w-3.5 h-3.5 border-2 border-bg-surface/40 border-t-bg-surface rounded-full animate-spin" />
-                          Improving...
+                          Rewriting...
                         </>
                       ) : (
                         <>
                           <Sparkles size={15} aria-hidden="true" />
-                          Improve this opener · {IMPROVE_COST}
+                          Rewrite into 3 sharper options · {IMPROVE_COST}
                           <FlameIcon size={14} />
                         </>
                       )}
                     </Button>
                   )
                 ) : (
-                  <SignInButton mode="modal">
-                    <Button
-                      type="button"
-                      variant="flame"
-                      size="lg"
-                      className="w-full"
-                    >
-                      <Sparkles size={15} aria-hidden="true" />
-                      Sign in to improve · {IMPROVE_COST}
-                      <FlameIcon size={14} />
-                    </Button>
-                  </SignInButton>
+                  <div className="space-y-1.5">
+                    <SignInButton mode="modal">
+                      <Button
+                        type="button"
+                        variant="flame"
+                        size="lg"
+                        className="w-full"
+                        onClick={persistDraftForSignIn}
+                      >
+                        <Sparkles size={15} aria-hidden="true" />
+                        Rewrite into 3 sharper options · {IMPROVE_COST}
+                        <FlameIcon size={14} />
+                      </Button>
+                    </SignInButton>
+                    <p className="text-center text-xs text-text-secondary">
+                      Free to try: new accounts get{" "}
+                      <strong className="text-text-primary">
+                        {INITIAL_CREDITS} free Flames
+                      </strong>{" "}
+                      on sign-in (no card needed).
+                    </p>
+                  </div>
                 ))}
 
               {/* Save + Share row */}
@@ -1219,10 +1935,36 @@ export default function HomeClient({
                 </div>
               )}
 
-              {result.score < MIN_PUBLIC_SCORE && (
+              {result.score > 0 && result.score < MIN_PUBLIC_SCORE && (
                 <p className="text-center text-xs text-text-muted">
                   Score {MIN_PUBLIC_SCORE}+ to save or publish this opener
                 </p>
+              )}
+
+              {result.score === 0 && mode === "full" && (
+                <Button
+                  type="button"
+                  variant="flame"
+                  size="lg"
+                  className="w-full"
+                  onClick={replaceScreenshotsAndRetry}
+                >
+                  Replace screenshots &amp; try again
+                </Button>
+              )}
+
+              {result.score > 0 && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="lg"
+                  className="w-full"
+                  onClick={() => void handleShareScoreCard()}
+                  disabled={exportingCard}
+                >
+                  <Share2 size={15} aria-hidden="true" />
+                  {exportingCard ? "Preparing card..." : "Share score card"}
+                </Button>
               )}
 
               <Button
@@ -1232,7 +1974,7 @@ export default function HomeClient({
                 className="w-full"
                 onClick={reset}
               >
-                Try another opener
+                {result.score === 0 ? "Start over" : "Try another opener"}
               </Button>
             </div>
           )}

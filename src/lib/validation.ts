@@ -13,6 +13,7 @@ import type {
   AllowedImageMime,
   DatingApp,
   DeleteOpenerRequest,
+  GenerateResponse,
   ImprovedVariantItem,
   ImproveResponse,
   RatingMode,
@@ -36,6 +37,11 @@ export type RateRequest = {
 export type ImproveRequest = {
   opener: string;
   feedback: string;
+  app: DatingApp | undefined;
+  screenshots: ScreenshotPayload[];
+};
+
+export type GenerateRequest = {
   app: DatingApp | undefined;
   screenshots: ScreenshotPayload[];
 };
@@ -266,6 +272,35 @@ export function validateImproveRequest(
     data: {
       opener: openerResult.data,
       feedback: feedbackResult.data,
+      app: appResult.data,
+      screenshots: screenshotsResult.data,
+    },
+  };
+}
+
+/**
+ * Validates and normalizes the request body for POST /api/generate (1-step screenshot generation).
+ */
+export function validateGenerateRequest(
+  body: unknown
+): ValidationResult<GenerateRequest> {
+  if (!isRecord(body)) {
+    return fail("Invalid request body");
+  }
+
+  const appResult = validateOptionalApp(body.app);
+  if (!appResult.ok) return appResult;
+
+  const screenshotsResult = validateScreenshots(body.screenshots);
+  if (!screenshotsResult.ok) return screenshotsResult;
+
+  if (screenshotsResult.data.length === 0) {
+    return fail("At least 1 profile screenshot is required");
+  }
+
+  return {
+    ok: true,
+    data: {
       app: appResult.data,
       screenshots: screenshotsResult.data,
     },
@@ -539,5 +574,36 @@ export function parseImproveResult(raw: string): ImproveResponse {
   return {
     variants: items.map((item) => item.text),
     items,
+  };
+}
+
+/**
+ * Parses and validates the AI 1-step screenshot opener generation JSON output.
+ * Supports `{ invalidScreenshot: true, feedback }` rejection when images are not dating profiles.
+ */
+export function parseGenerateResult(raw: string): GenerateResponse {
+  const parsed: unknown = JSON.parse(extractJsonString(raw));
+  if (!isRecord(parsed)) {
+    throw new Error("Generate result must be a JSON object");
+  }
+
+  if (parsed.invalidScreenshot === true) {
+    const rawFeedback =
+      typeof parsed.feedback === "string" && parsed.feedback.trim().length > 0
+        ? parsed.feedback.trim()
+        : "That image does not look like a dating profile screenshot. Upload a real screenshot of your match's profile, photos, or bio.";
+    return {
+      invalidScreenshot: true,
+      feedback: rawFeedback.slice(0, MAX_FEEDBACK_LENGTH),
+      variants: [],
+      items: [],
+    };
+  }
+
+  const improved = parseImproveResult(raw);
+  return {
+    invalidScreenshot: false,
+    variants: improved.variants,
+    items: improved.items ?? [],
   };
 }

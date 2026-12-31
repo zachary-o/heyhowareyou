@@ -520,7 +520,14 @@ describe("POST /api/rate", () => {
     expect(body.verdict).toBe("Strong Hook");
     expect(body.feedback).toBe("Playful and invites an easy reply.");
     expect(typeof body.ratingToken).toBe("string");
-    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.rpc).not.toHaveBeenCalledWith(
+      "deduct_credits",
+      expect.anything()
+    );
+    expect(mocks.rpc).toHaveBeenCalledWith("increment_site_stat", {
+      p_key: "openers_rated",
+      p_delta: 1,
+    });
 
     const verified = await verifyRatingToken(
       body.ratingToken,
@@ -528,6 +535,59 @@ describe("POST /api/rate", () => {
       TEST_SIGNING_SECRET
     );
     expect(verified).toBe(true);
+  });
+
+  it("does not increment site_stats counter when AI returns score 0 (invalid gibberish)", async () => {
+    mocks.auth.mockResolvedValue({ userId: null });
+    mocks.rateOpenerWithAI.mockResolvedValueOnce({
+      score: 0,
+      verdict: "Invalid Input",
+      feedback: "That does not look like a dating app opener.",
+    });
+
+    const req = makeJsonRequest("http://localhost/api/rate", "POST", {
+      opener: "asdfghjkl 12345",
+      mode: "basic",
+    });
+    const res = await ratePost(req);
+
+    expect(res.status).toBe(200);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it("keeps FULL_CONTEXT_COST deducted (preventing OpenRouter vision abuse) and skips fingerprint/stats when attached screenshot is rejected with score 0", async () => {
+    mocks.auth.mockResolvedValue({ userId: "user_123" });
+    mocks.rpc.mockResolvedValueOnce({ data: 2, error: null });
+    mocks.rateOpenerWithAI.mockResolvedValueOnce({
+      score: 0,
+      verdict: "Invalid Screenshot",
+      feedback:
+        "That looks like a software directory screenshot, not a dating app profile. Attach a real profile screenshot.",
+    });
+
+    const req = makeJsonRequest("http://localhost/api/rate", "POST", {
+      opener: "Quick question: Sunday pancakes or Mario Kart first?",
+      mode: "full",
+      app: "Hinge",
+      screenshots: [VALID_SCREENSHOT],
+    });
+    const res = await ratePost(req);
+    const body = (await res.json()) as {
+      score: number;
+      verdict: string;
+      hasScreenshots: boolean;
+    };
+
+    expect(res.status).toBe(200);
+    expect(body.score).toBe(0);
+    expect(body.verdict).toBe("Invalid Screenshot");
+    expect(body.hasScreenshots).toBe(false);
+    expect(mocks.rpc).toHaveBeenCalledTimes(1);
+    expect(mocks.rpc).toHaveBeenCalledWith("deduct_credits", {
+      user_id: "user_123",
+      amount: FULL_CONTEXT_COST,
+    });
+    expect(mocks.fingerprintStore.size).toBe(0);
   });
 });
 
@@ -1603,6 +1663,18 @@ describe("GET /api/credits & lazy user initialization", () => {
       credits: INITIAL_CREDITS,
       is_premium: false,
     });
-    expect(mocks.rpc).toHaveBeenCalledTimes(2);
+    expect(mocks.rpc).toHaveBeenNthCalledWith(1, "deduct_credits", {
+      user_id: "user_delayed_webhook",
+      amount: FULL_CONTEXT_COST,
+    });
+    expect(mocks.rpc).toHaveBeenNthCalledWith(2, "deduct_credits", {
+      user_id: "user_delayed_webhook",
+      amount: FULL_CONTEXT_COST,
+    });
+    expect(mocks.rpc).toHaveBeenNthCalledWith(3, "increment_site_stat", {
+      p_key: "openers_rated",
+      p_delta: 1,
+    });
+    expect(mocks.rpc).toHaveBeenCalledTimes(3);
   });
 });

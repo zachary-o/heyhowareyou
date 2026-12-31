@@ -70,6 +70,12 @@ describe("@/prompts/rate", () => {
       expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain("question mark NOT required");
       expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain("stop looking at me like that");
       expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain("complicated each other's lives");
+      expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain(
+        "Chatbot & AI-giveaway detection"
+      );
+      expect(DEFAULT_RATE_SYSTEM_PROMPT).toContain(
+        "I couldn't help but notice..."
+      );
     });
 
     it("strictly forbids leaking rewritten openers or ready-to-send sample lines in feedback", () => {
@@ -83,6 +89,15 @@ describe("@/prompts/rate", () => {
 
       const withScreenshots = buildRateSystemPrompt({ hasScreenshots: true });
       expect(withScreenshots).toContain(
+        "never draft a sample opener line for them"
+      );
+      expect(withScreenshots).toContain("VALIDATE SCREENSHOTS FIRST");
+      expect(withScreenshots).toContain("Invalid Screenshot");
+
+      const improveWithScreenshots = buildImproveSystemPrompt({
+        hasScreenshots: true,
+      });
+      expect(improveWithScreenshots).not.toContain(
         "never draft a sample opener line for them"
       );
     });

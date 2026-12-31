@@ -15,6 +15,10 @@ export const MAX_SAVED_SEARCH_LENGTH = 100;
 export const OPENER_FINGERPRINT_TTL_SECONDS = 30 * 24 * 60 * 60;
 export const MIN_FINGERPRINT_LENGTH = 12;
 export const NEAR_DUPLICATE_SIMILARITY_THRESHOLD = 0.85;
+export const PUBLIC_STATS_DISPLAY_THRESHOLD = 500;
+export const HOME_HERO_HEADING =
+  "Upgrade your dating app opener before you hit send.";
+export const HOME_HERO_VARIANT = "upgrade_before_send";
 
 export const DATING_APPS: readonly DatingApp[] = [
   "Tinder",

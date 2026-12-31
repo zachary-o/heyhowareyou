@@ -111,7 +111,7 @@ export default function PricingClient() {
     <div className="w-full">
       <PageHeader
         title="Level up your game"
-        subtitle="One-time Flame packs that never expire — no subscriptions, no recurring charges. Or unlock the Top Openers vault forever."
+        subtitle="One-time Flame packs that never expire. No subscriptions, no recurring charges. Or unlock the Top Openers vault forever."
       />
 
       {error && (
@@ -126,7 +126,7 @@ export default function PricingClient() {
       {/* Flames packs — 3-column catalog on desktop, stacked on mobile */}
       <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-text-muted uppercase tracking-widest mb-3">
         <FlameIcon size={12} className="text-accent-flame" />
-        Flames — one-time packs · no subscription · never expire
+        Flames · one-time packs · no subscription · never expire
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mb-8">
@@ -209,7 +209,7 @@ export default function PricingClient() {
       {/* Top Openers one-time vault banner */}
       <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-text-muted uppercase tracking-widest mb-3">
         <Zap size={12} aria-hidden="true" className="text-accent-flame" />
-        Top Openers — one-time unlock
+        Top Openers · one-time unlock
       </p>
 
       <div className="rounded-2xl bg-text-primary text-bg-surface p-5 sm:p-6 mb-6 shadow-[0_10px_26px_-14px_rgba(42,23,20,0.4)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
