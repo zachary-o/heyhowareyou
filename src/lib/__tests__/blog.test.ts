@@ -38,7 +38,14 @@ describe("BLOG_POSTS editorial & SEO guardrails", () => {
 
   it("exposes published posts via lookup helpers", () => {
     const posts = getAllBlogPosts();
-    expect(posts.length).toBeGreaterThanOrEqual(2);
+    expect(posts.length).toBeGreaterThanOrEqual(3);
+
+    const hingePost = getBlogPostBySlug(
+      "best-hinge-openers-that-actually-get-replies"
+    );
+    expect(hingePost).toBeDefined();
+    expect(getBlogPostCheckerPath(hingePost!)).toBe("/hinge-opener-checker");
+    expect(getBlogPostsForApp("hinge-opener-checker")).toContain(hingePost);
 
     const tinderPost = getBlogPostBySlug("what-to-say-instead-of-hey-on-tinder");
     expect(tinderPost).toBeDefined();
@@ -108,12 +115,17 @@ describe("BLOG_POSTS editorial & SEO guardrails", () => {
     }
   });
 
-  it("keeps the Tinder post free of long dashes (em/en dashes)", () => {
-    const tinderPost = getBlogPostBySlug("what-to-say-instead-of-hey-on-tinder");
-    expect(tinderPost).toBeDefined();
-    const serialized = JSON.stringify(tinderPost);
-    expect(serialized).not.toContain("—");
-    expect(serialized).not.toContain("–");
+  it("keeps the Tinder and Hinge posts free of long dashes (em/en dashes)", () => {
+    for (const slug of [
+      "what-to-say-instead-of-hey-on-tinder",
+      "best-hinge-openers-that-actually-get-replies",
+    ]) {
+      const post = getBlogPostBySlug(slug);
+      expect(post).toBeDefined();
+      const serialized = JSON.stringify(post);
+      expect(serialized).not.toContain("—");
+      expect(serialized).not.toContain("–");
+    }
   });
 
   it("includes /blog and published article URLs with lastModified in sitemap()", () => {
@@ -122,6 +134,11 @@ describe("BLOG_POSTS editorial & SEO guardrails", () => {
     const entries = sitemap();
     const blogIndex = entries.find(
       (entry) => entry.url === "https://checkmyopener.com/blog"
+    );
+    const hingePostEntry = entries.find(
+      (entry) =>
+        entry.url ===
+        "https://checkmyopener.com/blog/best-hinge-openers-that-actually-get-replies"
     );
     const tinderPostEntry = entries.find(
       (entry) =>
@@ -135,6 +152,11 @@ describe("BLOG_POSTS editorial & SEO guardrails", () => {
     );
 
     expect(blogIndex).toBeDefined();
+    expect(hingePostEntry).toMatchObject({
+      url: "https://checkmyopener.com/blog/best-hinge-openers-that-actually-get-replies",
+      lastModified: "2026-12-31",
+      priority: 0.8,
+    });
     expect(tinderPostEntry).toMatchObject({
       url: "https://checkmyopener.com/blog/what-to-say-instead-of-hey-on-tinder",
       lastModified: "2026-12-28",

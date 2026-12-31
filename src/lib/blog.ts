@@ -62,6 +62,180 @@ export type BlogPost = {
 
 export const BLOG_POSTS: readonly BlogPost[] = [
   {
+    slug: "best-hinge-openers-that-actually-get-replies",
+    metaTitle: "Best Hinge Openers for Prompts & Photos",
+    metaDescription:
+      "Your Hinge comment lands before you even match. See real Hinge prompt replies and photo openers scored from 2/10 to 9/10 so your Like actually gets answered.",
+    title:
+      "Best Hinge Openers for Prompts & Photos (With Real 8+/10 Examples)",
+    excerpt:
+      "On Hinge, your first message shows up attached to your Like before you even match. Here are real prompt replies and photo comments that survive inbox cleanups.",
+    publishedAt: "2026-12-31",
+    updatedAt: "2026-12-31",
+    readingTimeMinutes: 5,
+    categoryLabel: "Hinge Guide",
+    appTag: "Hinge",
+    relatedAppSlug: "hinge-opener-checker",
+    midCta: {
+      heading: "About to tap Send Like on Hinge?",
+      description:
+        "Paste your prompt reply into the checker first and get a free 1 to 10 score in seconds.",
+      buttonLabel: "Score my Hinge comment →",
+    },
+    endCta: {
+      heading: "Test your Hinge prompt reply before you send it",
+      description: `Get a free 1 to 10 score on any Hinge draft, or upload up to ${MAX_SCREENSHOTS} profile screenshots in Full Context (${FULL_CONTEXT_COST} Flames) when their prompts give you nothing to work with.`,
+      buttonLabel: "Open Hinge Opener Checker →",
+    },
+    sections: [
+      {
+        id: "why-hinge-comments-work-differently",
+        heading: "Why Hinge Openers Work Differently From Swipe Apps",
+        paragraphs: [
+          "On Tinder or Bumble, both people swipe right first and figure out what to say afterward. On Hinge, your comment lands directly on top of the specific Prompt or photo you liked, right inside their Likes You tab before they decide whether to match.",
+          "That changes what works. Because Hinge pauses new matches under Your Turn Limits once someone piles up eight unanswered threads, active users regularly clear out dry Likes. A short, specific hook that takes five seconds to answer beats both bare Likes and try-hard paragraphs.",
+        ],
+        bullets: [
+          {
+            lead: "Skip photo #1 unless it has an obvious hook:",
+            body: "Most people lazily tap the very first portrait. Scrolling down to Prompt #2 or photo #4 puts your comment where far fewer Likes compete.",
+          },
+          {
+            lead: "Play along instead of interviewing:",
+            body: 'Asking "Where was this taken?" feels like small talk. Making a light guess or giving them a quick two-option choice makes replying effortless.',
+          },
+          {
+            lead: "Keep it to one or two lines:",
+            body: "Long multi-part comments look intense attached to a pre-match Like. One observation plus one easy question is plenty.",
+          },
+        ],
+      },
+      {
+        id: "prompt-and-photo-upgrades",
+        heading: "3 Real Hinge Prompt & Photo Upgrades (2/10 vs. 9/10)",
+        paragraphs: [
+          'Most ignored Hinge comments aren\'t rude. They just agree with the Prompt ("Haha same!") or ask a broad question that takes too much effort to type out on a phone.',
+        ],
+        comparisons: [
+          {
+            context:
+              'Her Prompt: "The way to win me over is: ordering for the table and knowing good music"',
+            weakOpener:
+              "Haha I have great music taste! What kind of food do you like?",
+            weakScore: 3,
+            strongOpener:
+              "Easy, I'll handle the table order if you trust me with one wildcard appetizer. What's the one food that's an instant veto?",
+            strongScore: 9,
+            whyItWorks:
+              "Steps straight into the scenario she wrote instead of bragging, then asks a fun, narrow food question anyone can answer in three words.",
+          },
+          {
+            context:
+              'His Prompt: "Unusual skills: parallel parking in one try" + photo holding a slightly burnt homemade pizza',
+            weakOpener: "Lol teach me how to parallel park please",
+            weakScore: 2,
+            strongOpener:
+              "One-try parallel parking is impressive, though photo 4 suggests your oven timer skills did not get the same budget. Did you still eat that pizza?",
+            strongScore: 9,
+            whyItWorks:
+              "Everyone replies to his parking prompt the exact same way. Connecting his brag to his funniest photo starts real banter right away.",
+          },
+          {
+            context:
+              'Her profile: Three one-word Prompts ("Tequila", "Sundays", "Travel") + photo wiping out on a snowboard',
+            weakOpener:
+              "Not giving me much to work with on these prompts 😅 where do you like to travel?",
+            weakScore: 2,
+            strongOpener:
+              "Skipping the one-word prompts to ask about photo 5: did you stick the next run or spend the rest of the afternoon in the lodge?",
+            strongScore: 8,
+            whyItWorks:
+              "Complaining about lazy prompts makes the vibe awkward before you even match. Picking her most candid action shot gives her an easy story to tell.",
+          },
+        ],
+      },
+      {
+        id: "hinge-lines-to-adapt",
+        heading: "7 Hinge Openers You Can Adapt Today",
+        paragraphs: [
+          "Swap in the exact food, hobby, or photo detail from your match's profile so it sounds written for them. Check the two low-scoring traps mixed in below to see why polite comments still get skipped.",
+        ],
+        scoredExamples: [
+          {
+            label: 'For "My simple pleasures"',
+            opener:
+              "Quick Sunday morning ranking based on your prompt: iced coffee walk, farmers market haul, or doing nothing till noon?",
+            score: 8,
+            note: "Turns a cosy, passive prompt into an easy choice they can answer on the go.",
+          },
+          {
+            label: 'The "Haha same" agreement trap (skip)',
+            opener: "Haha omg literally same, couldn't agree more!",
+            score: 2,
+            note: "Friendly, except even if they accept your Like, neither of you has anything natural to say next.",
+          },
+          {
+            label: "For a wedding guest photo",
+            opener:
+              "Important wedding guest check on photo 3: first person on the dance floor or camped out near the late-night snacks?",
+            score: 9,
+            note: "Almost every Hinge profile has a wedding guest photo, and this framing gets a laugh without commenting on their looks.",
+          },
+          {
+            label: 'For "I\'m overly competitive about..."',
+            opener:
+              "Fair warning before I match with a sore winner: are we talking friendly trash talk or flipping the Monopoly board?",
+            score: 9,
+            note: "Playful exaggeration works great on competitive prompts and sets up light teasing.",
+          },
+          {
+            label: "The photo #1 compliment trap (skip)",
+            opener: "Hey! You're gorgeous, hope your week is going well",
+            score: 3,
+            note: "Gets lost among ten near-identical comments sitting on their main photo.",
+          },
+          {
+            label: "For a restaurant, drink, or travel shot",
+            opener:
+              "That pasta spot in photo 4 looks unreal. Are you gatekeeping it or sharing the name with good company?",
+            score: 8,
+            note: "Specific to their photo and casually plants the idea of grabbing food together.",
+          },
+          {
+            label: 'When they match with "Invited you to start the chat"',
+            opener:
+              "Glad we matched. Before we get too serious, settle a quick debate from your profile: zero-plan beach trip or packed city itinerary?",
+            score: 8,
+            note: "Useful when someone accepts your bare Like without writing a message first.",
+          },
+        ],
+        callout: {
+          label: "Before you tap Send Like",
+          text: "Read your comment as if it popped up on your own phone lock screen. If the only obvious reply is \"haha thanks\", swap the ending for a quick either/or question.",
+        },
+      },
+    ],
+    faq: [
+      {
+        question:
+          "What should I message when someone matches on Hinge without replying to my comment?",
+        answer:
+          'When Hinge shows "Invited you to start the chat", don\'t repeat your first joke or ask why they didn\'t answer it. Often they just tapped Match quickly while busy. Pivot to one different detail from their photos or badges with a short either/or question.',
+      },
+      {
+        question:
+          "Should you write a longer opener when sending a Rose on Hinge?",
+        answer:
+          "No. A Rose already puts you at the top of their Likes queue, so adding a four-sentence paragraph makes it feel way too heavy. Pair a Rose with a relaxed, normal one-liner tied to a specific Prompt or candid photo so it feels confident rather than intense.",
+      },
+      {
+        question:
+          "What do you comment on Hinge when all three Prompts are one-word answers?",
+        answer: `Ignore the text Prompts completely and zoom in on photos 3 to 6: a dog, a drink on the table, a concert clip, or a vacation backdrop. You can also drop up to ${MAX_SCREENSHOTS} Hinge screenshots into Check My Opener's Full Context mode to spot photo hooks automatically.`,
+      },
+    ],
+  },
+  {
     slug: "what-to-say-instead-of-hey-on-tinder",
     metaTitle: "What to Say Instead of Hey on Tinder",
     metaDescription:

@@ -114,8 +114,8 @@ Would love blunt feedback on the scoring calibration — try throwing your best 
 
 > **Порада для природного SEO:** не подавай у всі 10 за один вечір. Розтягни по **2–3 каталоги за раз протягом тижня-двох** — і тобі легше, і для Google приріст посилань виглядає максимально природно.
 
-1. [ ] **AlternativeTo** (`https://alternativeto.net`) — додати продукт і прив'язати як альтернативу до `YourMove AI` та `Rizz`.
-2. [ ] **SaaSHub** (`https://www.saashub.com/submit`) — безкоштовна подача стартапу + мапінг альтернатив.
+1. [x] **AlternativeTo** (`https://alternativeto.net`) — подано `2026-12-31` (додано продукт, скріншоти та прив'язано альтернативи).
+2. [x] **SaaSHub** (`https://www.saashub.com/submit`) — подано `2026-12-31` (безкоштовна подача стартапу + мапінг альтернатив).
 3. [ ] **Product Hunt** (`https://www.producthunt.com/posts/new`) — підготувати 3–4 чисті скріншоти (екран чекера, результат `8–9/10`, приклади rewrites, сторінка під Hinge/Bumble).
 4. [ ] **Uneed** (`https://www.uneed.best`) — популярна інді-вітрина з безкоштовною чергою запуску.
 5. [ ] **Fazier** (`https://fazier.com`) — безкоштовний запуск indie-продуктів із dofollow-лінком для переможців/учасників.
