@@ -45,4 +45,52 @@ describe("0003_seed_top_openers.sql migration integrity", () => {
       expect(feedback.length).toBeGreaterThan(15);
     }
   });
+
+  it("refreshes all 32 curated Top Openers in 0006 with zero AI dashes and unique normalized texts", () => {
+    const refreshSqlPath = path.resolve(
+      import.meta.dirname,
+      "../../../supabase/migrations/0006_refresh_curated_top_openers.sql"
+    );
+    const refreshSql = fs.readFileSync(refreshSqlPath, "utf8");
+
+    expect(refreshSql).toContain("on conflict (id) do update");
+
+    const tupleRegex =
+      /\(\s*'(00000000-0000-4000-8000-[0-9a-f]{12})'::uuid,\s*'((?:[^']|'')+)',\s*(\d+),\s*'((?:[^']|'')+)',\s*interval '[^']+'\s*\)/g;
+    const matches = [...refreshSql.matchAll(tupleRegex)];
+
+    expect(matches).toHaveLength(32);
+
+    const seenIds = new Set<string>();
+    const seenNormalized = new Set<string>();
+
+    for (const match of matches) {
+      const id = match[1]!;
+      const text = match[2]!.replace(/''/g, "'");
+      const score = Number.parseInt(match[3]!, 10);
+      const feedback = match[4]!.replace(/''/g, "'");
+      const normalized = text
+        .toLowerCase()
+        .replace(/['’ʼ`]/g, "")
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim();
+
+      expect(seenIds.has(id)).toBe(false);
+      seenIds.add(id);
+
+      expect(seenNormalized.has(normalized)).toBe(false);
+      seenNormalized.add(normalized);
+
+      expect(text).not.toContain("—");
+      expect(text).not.toContain("–");
+      expect(text).not.toContain("--");
+      expect(text).not.toContain(";");
+      expect(feedback).not.toContain("—");
+      expect(text).not.toMatch(/\[|\]/);
+      expect(text.length).toBeGreaterThan(25);
+      expect(text.length).toBeLessThanOrEqual(160);
+      expect(score).toBeGreaterThanOrEqual(MIN_PUBLIC_SCORE);
+      expect(score).toBeLessThanOrEqual(10);
+    }
+  });
 });

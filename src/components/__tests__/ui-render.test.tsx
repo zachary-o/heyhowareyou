@@ -224,7 +224,7 @@ describe("UI & RSC page rendering", () => {
       "Quick bet, loser of Mario Kart makes Sunday pancakes"
     );
     expect(guestHtml).toContain("$4.99");
-    expect(guestHtml).toContain("39+ more proven openers");
+    expect(guestHtml).toContain("40+ more proven openers");
 
     mocks.isSignedIn = true;
     mocks.auth.mockResolvedValueOnce({ userId: "user_123" });

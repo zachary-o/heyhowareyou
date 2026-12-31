@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 };
 
 const PAGE_SIZE = 20;
-const FREE_PREVIEW_COUNT = 3;
+const FREE_PREVIEW_COUNT = 2;
 
 export default async function ExplorePage({
   searchParams,

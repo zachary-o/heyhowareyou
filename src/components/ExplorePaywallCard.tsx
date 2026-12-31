@@ -20,6 +20,11 @@ const BLURRED_PLACEHOLDER_CARDS = [
       "Playful high-reply opener hidden inside the vault. Unlock full access to copy and bookmark every proven line.",
   },
   {
+    score: 9,
+    silhouette:
+      "Bold frame-flip hook calibrated on real dating chats. Sign in and unlock the vault to read every entry.",
+  },
+  {
     score: 8,
     silhouette:
       "Low-friction A/B opener from a real high-scoring submission. Unlock lifetime vault access to read all entries.",
@@ -87,7 +92,7 @@ export default function ExplorePaywallCard({
     }
   };
 
-  const lockedCount = Math.max(0, totalCount - 3);
+  const lockedCount = Math.max(0, totalCount - 2);
 
   return (
     <div className="relative mt-4">
@@ -146,7 +151,7 @@ export default function ExplorePaywallCard({
                   size="lg"
                   className="w-full sm:w-auto"
                 >
-                  Sign in to unlock →
+                  Sign in to unlock ($4.99) →
                 </Button>
               </SignInButton>
             ) : (
