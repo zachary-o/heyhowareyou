@@ -707,12 +707,14 @@ export default function HomeClient({
           )
         }
       >
-        <div className="mt-4 inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full border border-[#d9c5ab] bg-bg-bubble text-xs sm:text-[13px] font-bold text-text-primary shadow-2xs">
-          <span className="w-2 h-2 rounded-full bg-score-strong ring-3 ring-score-strong/20 animate-pulse shrink-0" />
-          <span>
-            {badgeText ??
-              "Calibrated on real dating app openers that actually get replies"}
-          </span>
+        <div className="mt-5 flex justify-center">
+          <div className="gemini-pill inline-flex items-center justify-center gap-2.5 px-4 py-1.5 rounded-full text-center text-xs sm:text-[13px] font-bold text-text-primary">
+            <span className="w-2 h-2 rounded-full bg-score-strong ring-2 ring-white/80 animate-pulse shrink-0" />
+            <span>
+              {badgeText ??
+                "Calibrated on real dating app openers that actually get replies"}
+            </span>
+          </div>
         </div>
       </PageHeader>
 

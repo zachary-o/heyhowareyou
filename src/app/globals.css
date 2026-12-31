@@ -140,3 +140,60 @@
     @apply antialiased selection:bg-accent-flame-soft selection:text-text-primary;
   }
 }
+
+@keyframes gemini-pill-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
+}
+
+.gemini-pill {
+  border: 1px solid transparent;
+  background-image:
+    linear-gradient(
+      90deg,
+      #75afff 0%,
+      #b485ff 10%,
+      #ff85b8 20%,
+      #ffad70 30%,
+      #64dcff 40%,
+      #75afff 50%,
+      #b485ff 60%,
+      #ff85b8 70%,
+      #ffad70 80%,
+      #64dcff 90%,
+      #75afff 100%
+    ),
+    linear-gradient(
+      90deg,
+      #3b82f6 0%,
+      #8b5cf6 10%,
+      #ec4899 20%,
+      #f97316 30%,
+      #06b6d4 40%,
+      #3b82f6 50%,
+      #8b5cf6 60%,
+      #ec4899 70%,
+      #f97316 80%,
+      #06b6d4 90%,
+      #3b82f6 100%
+    );
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
+  background-size: 200% 100%, 200% 100%;
+  animation: gemini-pill-flow 5.5s linear infinite;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow:
+    0 8px 24px -6px rgba(139, 92, 246, 0.45),
+    0 3px 12px -3px rgba(59, 130, 246, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gemini-pill {
+    animation: none;
+    background-position: 25% 50%;
+  }
+}
